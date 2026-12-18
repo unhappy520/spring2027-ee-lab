@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 03 · 基恩士工业传感器、NPN/PNP 接线与 4-20mA 活零点（互动网页版 PPT）</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --stage: #ffffff; --elev: #f8fafc; --border: rgba(15,23,42,0.12);
+    --text: #0f172a; --sec: #334155; --muted: #64748b;
+    --blue: #0284c7; --green: #059669; --amber: #d97706; --rose: #e11d48; --purple: #7c3aed;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: radial-gradient(circle at 12% 12%, rgba(5,150,105,0.09), transparent 36%),
+                radial-gradient(circle at 88% 88%, rgba(2,132,199,0.09), transparent 36%), var(--bg);
+    color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .topbar { height: 54px; padding: 0 20px; background: rgba(255,255,255,0.95); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 900; font-size: 15px; white-space: nowrap; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .chs { display: flex; gap: 6px; overflow-x: auto; }
+  .ch-btn { padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: .2s; }
+  .ch-btn:hover { background: #e2e8f0; color: var(--text); }
+  .ch-btn.active { background: rgba(5,150,105,0.12); color: var(--green); border-color: rgba(5,150,105,0.35); }
+  .tbtn { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--text); }
+  .stage-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 14px 24px; overflow: hidden; }
+  .card { width: 100%; max-width: 1360px; height: 100%; max-height: 785px; background: var(--stage); border: 1.5px solid var(--border); border-radius: 22px; box-shadow: 0 18px 40px -14px rgba(15,23,42,0.14); padding: 24px 32px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  .tag-row { display: flex; align-items: center; justify-content: space-between; }
+  .tag { padding: 4px 12px; border-radius: 999px; background: rgba(5,150,105,0.11); color: var(--green); font-weight: 800; font-size: 12.5px; }
+  .page-num { font-size: 13px; font-weight: 700; color: var(--muted); }
+  h1 { font-size: 27px; font-weight: 900; line-height: 1.25; }
+  .sub { font-size: 14.5px; color: var(--sec); line-height: 1.55; }
+  .body { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .box { background: var(--elev); border: 1.5px solid var(--border); border-radius: 15px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .box h3 { font-size: 16.5px; font-weight: 800; }
+  .box p, .box li { font-size: 13.8px; line-height: 1.62; color: var(--sec); }
+  .box ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  .code { background: #0f172a; color: #e2e8f0; border-radius: 14px; padding: 16px 18px; font-family: "Cascadia Code", Consolas, monospace; font-size: 13.5px; line-height: 1.65; overflow-x: auto; white-space: pre; }
+  .coach { background: linear-gradient(90deg, rgba(5,150,105,0.08), rgba(2,132,199,0.06)); border-left: 4px solid var(--green); border-radius: 10px; padding: 10px 14px; font-size: 13.2px; color: var(--sec); line-height: 1.55; flex-shrink: 0; }
+  .foot { height: 52px; padding: 0 24px; background: rgba(255,255,255,0.95); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .nav-btn { padding: 7px 18px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; font-size: 13.5px; font-weight: 800; cursor: pointer; color: var(--text); }
+  .nav-btn.primary { background: var(--green); color: #fff; border-color: var(--green); }
+  .prog { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; margin: 0 22px; overflow: hidden; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--blue)); transition: width .25s; }
+  .theater { position: relative; width: 100%; max-width: 980px; margin: 0 auto; aspect-ratio: 16/9; background: #0f172a; border-radius: 16px; overflow: hidden; border: 2px solid #1e293b; }
+  .theater video { width: 100%; height: 100%; display: block; background: #000; }
+  .vctrl { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; max-width: 980px; margin: 0 auto; width: 100%; padding: 8px 14px; background: var(--elev); border: 1px solid var(--border); border-radius: 12px; }
+  .pill { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .pill:hover { border-color: var(--green); color: var(--green); }
+  .quiz-ov { position: absolute; inset: 0; background: rgba(15,23,42,0.88); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99; }
+  .quiz-ov.show { display: flex; }
+  .quiz-box { width: 100%; max-width: 680px; background: #fff; color: var(--text); border-radius: 18px; padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 50px rgba(0,0,0,0.45); }
+  .qopt { text-align: left; padding: 11px 15px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--elev); font-size: 14px; font-weight: 700; cursor: pointer; transition: .15s; }
+  .qopt:hover { border-color: var(--blue); background: rgba(2,132,199,0.08); }
+  .qopt.ok { border-color: var(--green); background: rgba(5,150,105,0.14); color: #065f46; }
+  .qopt.bad { border-color: var(--rose); background: rgba(225,29,72,0.12); color: #9f1239; }
+  .led { width: 46px; height: 46px; border-radius: 50%; border: 3px solid #334155; display: inline-flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; transition: .2s; }
+  .led.on { background: #22c55e; border-color: #15803d; color: #fff; box-shadow: 0 0 24px #22c55e; }
+  .led.off { background: #334155; color: #94a3b8; }
+  .flip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; flex: 1; }
+  .flip { perspective: 1000px; cursor: pointer; min-height: 290px; }
+  .flip-in { position: relative; width: 100%; height: 100%; transition: transform .55s; transform-style: preserve-3d; }
+  .flip.flipped .flip-in { transform: rotateY(180deg); }
+  .fside { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid var(--border); }
+  .ffront { background: linear-gradient(145deg, #ecfdf5, #ffffff); border-color: rgba(5,150,105,0.35); }
+  .fback { background: linear-gradient(145deg, #eff6ff, #ffffff); border-color: rgba(2,132,199,0.45); transform: rotateY(180deg); overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.2px; }
+  th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; }
+  th { background: #ecfdf5; font-weight: 800; color: var(--green); }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><div class="dot"></div><span>Day 03 · 基恩士传感器、NPN/PNP 接线与 4-20mA 活零点</span></div>
+  <div class="chs" id="chBar"></div>
+  <button class="tbtn" onclick="toggleFS()">⛶ 全屏放映 (F)</button>
+</div>
+<div class="stage-wrap"><div class="card" id="slideCard"></div></div>
+<div class="foot">
+  <button class="nav-btn" onclick="go(-1)">← 上一页</button>
+  <div class="prog"><div class="prog-fill" id="progFill"></div></div>
+  <button class="nav-btn primary" onclick="go(1)">下一页 →</button>
+</div>
+
+<script>
+const CHAPTERS = [
+  { name: "🎬 完整视频课堂", range: [1, 2] },
+  { name: "一、四大工业传感器", range: [3, 6] },
+  { name: "二、NPN vs PNP 接线", range: [7, 10] },
+  { name: "三、4-20mA 活零点", range: [11, 13] },
+  { name: "四、安全回路与急停", range: [14, 15] },
+  { name: "五、实操与FAE面试", range: [16, 18] },
+];
+const VID_CHS = [{"label": "1. 四大工业传感器", "t": 0.3}, {"label": "2. NPN vs PNP", "t": 79.3}, {"label": "3. 4-20mA 活零点", "t": 156.9}, {"label": "4. 安全回路与急停", "t": 231.1}, {"label": "5. 仿真代码与打卡", "t": 273.8}];
+const VIDEO_CPS = [{"id": "d3_c1", "time": 155.81, "rewind": 79.3, "badge": "🔌 第 1 关 · NPN/PNP 接线排障", "q": "现场用一只日系三线制 NPN 接近开关接进 PLC，传感器感应灯亮了，但 PLC 输入灯 X0 死活不亮，90% 是什么原因？", "opts": ["A. 棕色线和蓝色线不需要接电", "B. NPN 触发时黑线输出 0V，而 PLC 公共端 COM 错接了 0V（无压差），把公共端改接 +24V 即可亮灯", "C. NPN 传感器只能接 220V 交流电", "D. PLC 输入口只能接 PNP，不能接 NPN"], "ans": 1, "exp": "记住八字真言「N 负 P 正，公共端反着接」！NPN 触发拉低 0V，PLC 公共端必须接 +24V 形成 24V 电流回路！"}, {"id": "d3_c2", "time": 230.01, "rewind": 156.87, "badge": "📈 第 2 关 · 4-20mA 活零点自诊断", "q": "一台量程 0~200℃ 的 4~20mA 温度变送器，上位机读到 12mA 和 0mA 分别代表什么工况？", "opts": ["A. 12mA = 120℃，0mA = 0℃", "B. 12mA = 100℃（50% 量程），0mA（<3.2mA）= 传感器断线或 24V 掉电故障！", "C. 12mA = 60℃，0mA = 正常待机", "D. 12mA = 超温报警，0mA = 短路"], "ans": 1, "exp": "(12-4)/16 × 200 = 100℃；而 4mA 才是真零点（0℃），掉到 <3.2mA（如 0mA）立刻判定断线或掉电！"}, {"id": "d3_c3", "time": 272.67, "rewind": 231.07, "badge": "🛑 第 3 关 · Fail-Safe 安全红线", "q": "为什么工厂所有红色蘑菇头急停按钮，必须接常闭触点（NC）而严禁接常开触点（NO）？", "opts": ["A. 常闭触点外观更漂亮", "B. 遵循 Fail-Safe（故障导向安全）：平时回路闭合，无论是人拍急停还是线路松脱断裂，PLC 都会立刻失电停机！", "C. 常开触点不能通过 24V 电流", "D. 常闭触点可以省掉空开和继电器"], "ans": 1, "exp": "接常开 NO 时如果急停线早就断了，系统平时毫无察觉，危急夹手时一拍直接失灵！接常闭 NC 断线即停机，这就是 Fail-Safe！"}];
+
+let cur = 0;
+let passedCPs = new Set();
+let currentQuizId = null;
+let simSensor = "NPN";
+let simCom = "+24V";
+let simObj = true;
+let simMA = 12.0;
+
+const SLIDES = [
+  {
+    tag: "🎬 Day 03 完整正课视频剧场",
+    title: "先把完整动画正课看透：基恩士传感器、NPN/PNP 与 4-20mA",
+    sub: "5 分钟真口型高清视频（含全屏自动弹出 3 道闯关题 + 0.1x 精细倍速），配合第 9 页接线模拟器和第 12 页 4-20mA 断线仿真器一次吃透！",
+    type: "video",
+    coach: "这节课是日系工控大厂（基恩士/欧姆龙/三菱/安川）与国产汇川 FAE 面试的绝对核心题库！"
+  },
+  {
+    tag: "📍 今日作战地图",
+    title: "学会这 4 件事，你比 90% 电气应届生更像「干过现场的工程师」",
+    sub: "学校课本只画理想电路，工厂现场全是金属衰减、黑件漏检、NPN接反不亮灯和老鼠咬断 4-20mA 信号线！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--blue);">
+          <h3>1. 工业传感器选型防踩坑</h3>
+          <p>分清电感接近（只测金属）、光电三模式（透明瓶/纯黑件避坑）、激光位移（基恩士王牌）和增量编码器 A/B/Z 正交测速。</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--green);">
+          <h3>2. 八字真言通杀 NPN vs PNP</h3>
+          <p>牢记棕+24V/蓝0V/黑OUT，背死<strong>「N负P正，公共端反着接」</strong>，现场 10 秒排查 PLC 不亮灯！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--amber);">
+          <h3>3. 4~20mA 活零点自诊断</h3>
+          <p>透彻讲清为什么 4~20mA 完胜 0~10V，会用 12 位 ADC (0~4095) 算温度并秒抓 &lt;3.2mA 断线故障。</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--rose);">
+          <h3>4. Fail-Safe 急停常闭铁律</h3>
+          <p>讲清接触器/中间继电器强弱电隔离，以及为什么急停按钮必须接常闭触点（NC）才能保命！</p>
+        </div>
+      </div>
+    `,
+    coach: "别忘了你的隐藏王牌：专科汽车智能技术学过的轮速编码器/车载传感器，和今天工业编码器底层完全相通！"
+  },
+  {
+    tag: "一、四大工业传感器 ① 电感式接近开关",
+    title: "电感式接近开关：只认金属的「车间金属探测器」",
+    sub: "原理：探头发出高频电磁场，金属靠近时表面产生涡流消耗能量，内部振荡器停振立刻输出开关信号！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--blue);">
+          <h3>✅ 现场绝对优势</h3>
+          <ul>
+            <li><strong>非接触、无机械磨损</strong>：寿命高达数千万次，不怕灰尘油污。</li>
+            <li><strong>无视非金属</strong>：塑料袋、纸箱、水滴从探头前飘过完全不会误触发！</li>
+            <li>常见用途：气缸到位检测、金属螺钉计数、齿轮测速。</li>
+          </ul>
+        </div>
+        <div class="box" style="border-left:4px solid var(--rose);background:#fff1f2;">
+          <h3>⚠️ FAE 必考选型坑：金属衰减系数！</h3>
+          <p>说明书标称检测距离 <code>10mm</code> 默认是按<strong>标准铁板（Q235）</strong>测的！换其他金属距离大幅缩水：</p>
+          <ul>
+            <li>铁 / 碳钢：<strong>100%</strong>（10mm）</li>
+            <li>不锈钢：约 <strong>60%~75%</strong>（6~7mm）</li>
+            <li><strong>铝 / 紫铜</strong>：暴跌至 <strong>30%~40%</strong>（仅 3~4mm，贴太远直接漏检！）</li>
+          </ul>
+        </div>
+      </div>
+    `,
+    coach: "面试加分点：如果客户产线既要测铁又要测铝且距离一致，推荐基恩士/欧姆龙的「全金属等距离型」电感开关！"
+  },
+  {
+    tag: "一、四大工业传感器 ② 光电传感器",
+    title: "光电传感器三大流派 & 透明玻璃瓶/纯黑橡胶避坑指南",
+    sub: "发一束光，看光有没有被物体挡住或反射回来。选错模式，客户产线每天漏检几百个产品！",
+    html: `
+      <table>
+        <tr><th>类型</th><th>原理与安装</th><th>优点与致命坑点</th></tr>
+        <tr><td><strong>对射式</strong></td><td>发射端和接收端面对面分装两侧</td><td>最稳、检测距离最远（几十米），不怕黑件反光；缺点要两边布线。</td></tr>
+        <tr><td><strong>镜面反射</strong></td><td>传感器对着一块反光板</td><td>单边布线省事；遇到高反光不锈钢/镜面件易误判，需选<strong>带偏振滤镜型</strong>！</td></tr>
+        <tr><td><strong>漫反射</strong></td><td>靠物体自身把光漫反射回来</td><td>最便宜单边安装；<strong>遇到纯黑哑光橡胶吸光直接失效！</strong>背景有白墙还易误触发！</td></tr>
+      </table>
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--amber);">
+          <h3>🍾 面试场景题 A：怎么检测透明玻璃药瓶？</h3>
+          <p>普通光电光束直接穿透玻璃不遮光！方案：选用<strong>透明体专用偏振同轴光电</strong>（利用玻璃双折射衰减）或<strong>超声波传感器</strong>！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--purple);">
+          <h3>⬛ 面试场景题 B：怎么检测纯黑哑光橡胶垫？</h3>
+          <p>别用普通漫反射（吸光率 &gt;95%）！改用<strong>对射式光电</strong>或<strong>背景抑制型（BGS 三角测距）光电</strong>，只看距离不看颜色！</p>
+        </div>
+      </div>
+    `,
+    coach: "把「透明玻璃瓶」和「纯黑哑光件」这两道题背下来，基恩士/欧姆龙 FAE 面试官问你选型题你直接降维打击！"
+  },
+  {
+    tag: "一、四大工业传感器 ③④ 激光位移 & 旋转编码器",
+    title: "微米级测厚王牌（激光位移）+ 电机正反转眼睛（编码器 A/B/Z）",
+    sub: "高端产线不仅要知「有没有物体」，还要精确到 1 微米的高度差和每分钟 1498 转的闭环反馈！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-top:4px solid var(--purple);">
+          <h3>🎯 激光位移传感器（基恩士看家王牌）</h3>
+          <ul>
+            <li><strong>原理</strong>：光学三角测距（物体高低变化 → 接收芯片 CMOS 上光斑位置移动）。</li>
+            <li><strong>精度</strong>：轻松达到 <strong>1~10 µm（微米级）</strong>，比头发丝细几十倍！</li>
+            <li><strong>应用</strong>：锂电池极片测厚、手机中框平面度检测、芯片引脚翘曲检测。</li>
+          </ul>
+        </div>
+        <div class="box" style="border-top:4px solid var(--green);">
+          <h3>🔄 增量式旋转编码器（A / B / Z 三相脉冲）</h3>
+          <ul>
+            <li><strong>A 相 &amp; B 相</strong>：输出两路相位差严格 <strong>90°（正交）</strong> 的方波脉冲！</li>
+            <li><strong>判断正反转</strong>：A 超前 B 90° = 正转；B 超前 A 90° = 反转！</li>
+            <li><strong>Z 相（零位脉冲）</strong>：每转整整 1 圈只发 1 个脉冲，用于设备开机回机械原点。</li>
+            <li><strong>四倍频</strong>：数 A/B 上升沿和下降沿，精度直接翻 4 倍！</li>
+          </ul>
+        </div>
+      </div>
+    `,
+    coach: "聊到旋转编码器，顺带提一句你专科「汽车智能技术」学过轮速/转角编码器，面试官立刻觉得你跨界功底扎实！"
+  },
+  {
+    tag: "一、PLC 四大 I/O 信号全景",
+    title: "一切传感器与执行器进 PLC，全逃不出 DI / DO / AI / AO 四格！",
+    sub: "Digital（数字量：只有 0 和 1）vs Analog（模拟量：连续变化的物理量）；Input（进 PLC）vs Output（出 PLC）。",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-left:5px solid var(--blue);">
+          <h3>DI · 数字量输入（Digital Input）</h3>
+          <p><strong>0 / 1 开关信号 ➔ 进 PLC</strong></p>
+          <p>代表：接近开关、光电传感器、启动/停止按钮、急停按钮（NC）、限位开关。</p>
+        </div>
+        <div class="box" style="border-left:5px solid var(--green);">
+          <h3>DO · 数字量输出（Digital Output）</h3>
+          <p><strong>PLC ➔ 发 0 / 1 开关控制外部</strong></p>
+          <p>代表：三色报警指示灯、蜂鸣器、气缸电磁阀、中间继电器线圈。</p>
+        </div>
+        <div class="box" style="border-left:5px solid var(--amber);">
+          <h3>AI · 模拟量输入（Analog Input）</h3>
+          <p><strong>连续电流/电压 ➔ 进 PLC（经 ADC 变数字）</strong></p>
+          <p>代表：4~20mA 温度/压力/液位变送器、0~10V 激光测距位移值。</p>
+        </div>
+        <div class="box" style="border-left:5px solid var(--purple);">
+          <h3>AO · 模拟量输出（Analog Output）</h3>
+          <p><strong>PLC ➔ 输出连续电流/电压指令</strong></p>
+          <p>代表：给变频器 0~10V 频率给定、给比例气动调节阀 4~20mA 开度指令。</p>
+        </div>
+      </div>
+    `,
+    coach: "接下来两章，咱们就把 DI 最难的「NPN/PNP 接线」和 AI 最核心的「4-20mA 活零点」彻底碾碎！"
+  },
+  {
+    tag: "二、NPN vs PNP 接线（第 1 步：认线色）",
+    title: "全球统一三线制传感器颜色：棕 +24V、蓝 0V、黑 OUT！",
+    sub: "IEC 60947-5-2 国际标准线色，不管买基恩士、欧姆龙还是西门子，拆开包装全是这三根线！",
+    html: `
+      <div class="box" style="background:#fef3c7;border-left:10px solid #92400e;">
+        <h3>🟤 棕色线（Brown / BN）= +24V 直流正极</h3>
+        <p>接开关电源的 <code>+24V</code>，给传感器内部电路和指示灯供电。</p>
+      </div>
+      <div class="box" style="background:#dbeafe;border-left:10px solid #1d4ed8;">
+        <h3>🔵 蓝色线（Blue / BU）= 0V 直流负极（GND）</h3>
+        <p>接开关电源的 <code>0V</code>，与棕色线组成传感器的独立工作电源（口诀：<strong>棕正蓝负</strong>）。</p>
+      </div>
+      <div class="box" style="background:#f1f5f9;border-left:10px solid #0f172a;">
+        <h3>⚫ 黑色线（Black / BK）= 信号输出线（OUT）</h3>
+        <p>接进 PLC 的输入点（如 <code>X0</code> / <code>I0.0</code>）！<strong>NPN 和 PNP 唯一的区别，就是检测到物体时这根黑线导通到 0V 还是 +24V！</strong></p>
+      </div>
+    `,
+    coach: "超好记口诀：「棕正蓝负黑信号」（记住棕色像大地火热=+24V，蓝色像冷水=0V，黑色就是向外喊话的喇叭！）"
+  },
+  {
+    tag: "二、NPN vs PNP 终极区分",
+    title: "八字真言背死：N 负 P 正，公共端反着接！",
+    sub: "PLC 输入口内部是一颗发光二极管（光耦），必须一头接 +24V、另一头接 0V 形成 24V 压差，光耦才会导通亮灯！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border:3px solid var(--blue);background:#eff6ff;">
+          <h3>🇯🇵 NPN（漏型 / Sinking · 低电平有效）</h3>
+          <ul>
+            <li><strong>N = Negative（负）</strong>：检测到物体时，黑线内部三极管导通到 <strong>0V（负极）</strong>！</li>
+            <li><strong>PLC 公共端（S/S 或 COM）必须接</strong>：<strong style="color:var(--rose);font-size:16px;">+24V（正极）</strong>！</li>
+            <li><strong>电流方向</strong>：+24V → PLC COM → PLC 光耦 → 黑线 → 吸入传感器流回 0V。</li>
+            <li><strong>常见阵营</strong>：日系（三菱、欧姆龙、基恩士）与国产绝大多数产线默认首选！</li>
+          </ul>
+        </div>
+        <div class="box" style="border:3px solid var(--green);background:#ecfdf5;">
+          <h3>🇪🇺 PNP（源型 / Sourcing · 高电平有效）</h3>
+          <ul>
+            <li><strong>P = Positive（正）</strong>：检测到物体时，黑线内部三极管导通到 <strong>+24V（正极）</strong>！</li>
+            <li><strong>PLC 公共端（S/S 或 COM）必须接</strong>：<strong style="color:var(--blue);font-size:16px;">0V（负极）</strong>！</li>
+            <li><strong>电流方向</strong>：+24V → 传感器吐出 → 黑线 → PLC 光耦 → PLC COM 流回 0V。</li>
+            <li><strong>常见阵营</strong>：欧系（西门子 S7-1200/1500）、安全防护规范（黑线磨破搭铁接地不会误触发！）。</li>
+          </ul>
+        </div>
+      </div>
+    `,
+    coach: "看懂最后一句加分细节没？为什么欧洲安全标准更爱 PNP？因为机器铁壳接地(0V)，若黑线磨破碰铁壳：NPN 会直接误触发动作，而 PNP 只会短路跳电源保护，不会让机器乱动伤人！"
+  },
+  {
+    tag: "🧪 在线互动实验 1 · 亲手点亮 PLC 输入灯",
+    title: "NPN / PNP 与 PLC 公共端极性接线仿真器",
+    sub: "随意组合「传感器类型 + PLC 公共端接法 + 物体有无」，亲眼体验接错极性为什么灯死活不亮！",
+    type: "npn_sim",
+    coach: "试一下【NPN + COM接0V + 有物体】：传感器灯明明亮了，PLC X0 却死活不亮——这就是车间最经典的翻车现场！"
+  },
+  {
+    tag: "二、FAE 现场第一排障神题",
+    title: "传感器感应灯亮，PLC 输入灯不亮：4 步万用表排查 SOP",
+    sub: "面试官把你丢进车间让你现场排障，按下面 4 步一出口，直接秒杀所有纯理论应届生！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--blue);">
+          <h3>第 1 步：核对极性配对（查 90% 真凶）</h3>
+          <p>看传感器壳体铭牌是 <strong>NPN</strong> 还是 <strong>PNP</strong>，立刻核对 PLC 的 <code>COM / S/S</code> 公共端是否反着接（NPN 配 +24V，PNP 配 0V）！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--green);">
+          <h3>第 2 步：万用表直流电压档测黑线</h3>
+          <p>用物体触发传感器：测黑线对 0V 电压。NPN 触发时应跌至 <code>≈0V</code>；PNP 触发时应升至 <code>≈24V</code>。若无变化说明传感器输出级已烧毁！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--amber);">
+          <h3>第 3 步：排查是否未共地（多电源坑！）</h3>
+          <p>传感器用电源 A、PLC 用电源 B，如果两台 24V 电源的 <code>0V</code> 没连在一起（没共地），压差悬浮同样不亮灯！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--rose);">
+          <h3>第 4 步：短接测试 PLC 输入点好坏</h3>
+          <p>拆下黑线，直接拿一根导线把 PLC 的 <code>X0</code> 碰一下反极性电源（COM 接 +24V 就碰 0V），还不亮说明 PLC 通道光耦坏了，换备用点 <code>X1</code>！</p>
+        </div>
+      </div>
+    `,
+    coach: "记住第 3 步「两个开关电源必须共地 (0V 短接)」——老工程师听到你说出这句话眼睛都会放光！"
+  },
+  {
+    tag: "三、4~20mA 完胜 0~10V 的三大铁律",
+    title: "为什么工厂远距离测温度/压力，全世界都死磕 4~20mA？",
+    sub: "电气自动化与硬件测试面试出镜率 No.1 的经典神题，必须从物理到安全三连击答透！",
+    html: `
+      <div class="grid-3">
+        <div class="box" style="border-top:5px solid var(--blue);">
+          <h3>1. 抗长导线压降（欧姆定律）</h3>
+          <p>车间传感器拉线 100~200 米，细铜线有好几欧电阻。<strong>电压信号（0~10V）</strong>会被导线分压变小；而串联回路中<strong>电流处处相等</strong>，拉线 500 米到头依然精准是 12.00mA！</p>
+        </div>
+        <div class="box" style="border-top:5px solid var(--purple);">
+          <h3>2. 抗强电电磁干扰</h3>
+          <p>0~10V 输入端阻抗极高，旁边变频器一启动就会感应出几百毫伏杂波。4~20mA 接收端常并联 <strong>250Ω 低阻采样电阻</strong>（转成 1~5V 给 ADC），抗噪能力吊打电压！</p>
+        </div>
+        <div class="box" style="border-top:5px solid var(--rose);background:#fff1f2;">
+          <h3>3. 4mA 活零点断线自诊断！</h3>
+          <p><strong>最致命优势！</strong>用 0~10V 时，读到 <code>0V</code> 根本分不清是「真零度」还是「线断了」！用 4~20mA 时，<strong>4mA = 真零点</strong>，一旦掉到 <code>0mA (&lt;3.2mA)</code> 秒报断线停机！</p>
+        </div>
+      </div>
+      <div class="box" style="background:#ecfdf5;border-color:var(--green);">
+        <h3>💡 顺手记住：为什么最低是 4mA，最高是 20mA？</h3>
+        <p>① <strong>4mA</strong> 刚好够给「二线制变送器」内部芯片供电（省掉单独供电线！）；② <strong>20mA</strong> 则是防爆与人体触电安全上限（小于 30mA 引发火花的能量阈值），在化工厂/加油站本质安全！</p>
+      </div>
+    `,
+    coach: "答出「抗压降 + 抗干扰 + 4mA 活零点断线诊断 + 250Ω 采样电阻 + 二线制供电防爆」，这道题直接 100 分封神！"
+  },
+  {
+    tag: "🧪 在线互动实验 2 · 震撼断线对比",
+    title: "4~20mA 活零点 vs 0~10V 断线/短路交互仿真实验室",
+    sub: "拖动滑块或点击一键模拟「老鼠咬断线 (0mA)」「24V 短路 (22.5mA)」，亲眼看 PLC 12位 ADC 与诊断状态的变化！",
+    type: "ma_sim",
+    coach: "点一下【🐀 模拟老鼠咬断信号线 (0.0mA)】，对比左右两侧：4-20mA 立刻红色拉响警报，0-10V 还在傻傻以为现场是 0℃！"
+  },
+  {
+    tag: "三、4~20mA 换算公式 & NAMUR NE43 诊断分区",
+    title: "一分钟算准任何工程量 + 记住工业诊断黄金红线",
+    sub: "不管是温度 0~200℃、压力 0~10 MPa 还是液位 0~5 米，全部套用同一条线性映射公式！",
+    html: `
+      <div class="code" style="font-size:18px;text-align:center;color:#6ee7b7;">工程量 Val = Min + (I - 4.0) / (20.0 - 4.0) × (Max - Min)
+
+例：0~200℃ 变送器，实测 I = 12.0 mA  ──▶  0 + (12 - 4) / 16 × 200 = 100.0 ℃ (50% 量程)
+例：12位 PLC 通道 (0~20mA 对应 0~4095) ──▶  4mA ≈ 819，12mA ≈ 2457，20mA = 4095</div>
+      <table>
+        <tr><th>实测电流区间</th><th>工业状态码 (NAMUR NE43)</th><th>上位机 / PLC 必须执行的动作</th></tr>
+        <tr><td style="color:var(--rose);font-weight:900;">&lt; 3.2 mA（如 0.0mA）</td><td><strong>WIRE_BREAK（断线/掉电）</strong></td><td>立即弹出红色硬件故障告警，禁止拿错误温度参与 PID 加热控制！</td></tr>
+        <tr><td style="color:var(--amber);font-weight:800;">3.2 ~ 3.8 mA</td><td>UNDER_RANGE（低限预警）</td><td>提示零点漂移，安排维护人员现场校准变送器。</td></tr>
+        <tr><td style="color:var(--green);font-weight:900;">4.0 ~ 20.0 mA</td><td><strong>OK（正常工程量程）</strong></td><td>线性映射为 0% ~ 100% 物理量，正常显示与闭环控制。</td></tr>
+        <tr><td style="color:var(--rose);font-weight:900;">&gt; 20.8 mA（如 22.5mA）</td><td><strong>OVER_RANGE_SHORT（短路/超限）</strong></td><td>判定传感器超量程或信号线短接 +24V，触发保护停机！</td></tr>
+      </table>
+    `,
+    coach: "项目二做 Pytest 自动化测试时，我们会专门写一条「注入 0mA 电流 → 断言系统在 500ms 内报 WIRE_BREAK」的硬核用例！"
+  },
+  {
+    tag: "四、电控柜安全三件套与供电常识",
+    title: "弱电如何安全指挥 380V 强电？认识空开、接触器与中间继电器",
+    sub: "PLC 输出口极其娇贵（只能承受 24V / 几百毫安），直接接 380V 电机瞬间炸板！必须分级隔离！",
+    html: `
+      <div class="grid-3">
+        <div class="box" style="border-top:4px solid var(--blue);">
+          <h3>1. 空气开关（断路器）</h3>
+          <p><strong>安全守门员</strong>：主回路发生短路或严重过载时瞬间跳闸断电，防止电线熔化起火。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--amber);">
+          <h3>2. 交流接触器</h3>
+          <p><strong>强电大力士</strong>：内部有灭弧室和粗铜触点，专门负责接通/切断 380V 大电流电机主电路。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--green);">
+          <h3>3. 中间继电器</h3>
+          <p><strong>弱电→强电绝缘桥梁</strong>：PLC 用 24V 吸合继电器线圈，继电器触点再去驱动接触器！彻底隔离强电反窜！</p>
+        </div>
+      </div>
+      <div class="box" style="background:#eff6ff;border-left:4px solid var(--blue);">
+        <h3>🔋 24V 工业开关电源选型必记两条铁律</h3>
+        <ul>
+          <li><strong>至少预留 30% 功率余量</strong>：例如总负载算出来 70W，必须选 ≥100W（如 24V/5A）电源，防止电磁阀吸合瞬间冲击电流拉塌 PLC 重启！</li>
+          <li><strong>感性负载加续流二极管</strong>：直流继电器/电磁阀断电瞬间会产生几百伏反向电动势，并联续流二极管吸收浪涌，保护 PLC 输出晶体管！</li>
+        </ul>
+      </div>
+    `,
+    coach: "「直流感性负载并续流二极管」+「电源留 30% 余量」，硬件测试面试官一听就知道你懂真实电路坑！"
+  },
+  {
+    tag: "四、压轴安全铁律 · Fail-Safe",
+    title: "为什么车间急停按钮必须接「常闭触点 NC」，严禁接常开 NO？",
+    sub: "Fail-Safe（故障导向安全）：任何一根线松了、断了、老鼠咬了，设备必须自动走向「停机安全态」，绝不能默默失灵！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border:3px solid var(--green);background:#ecfdf5;">
+          <h3>✅ 工业铁律：急停接常闭（NC · Normally Closed）</h3>
+          <ul>
+            <li>平时按钮没按下：触点闭合 → PLC 持续读到 <code>1</code>（允许运行）。</li>
+            <li><strong>情况 1（人拍下急停）</strong>：触点强行断开 → PLC 读到 <code>0</code> → <strong>立刻断电急停！</strong></li>
+            <li><strong>情况 2（急停线被叉车扯断/螺丝松脱）</strong>：回路同样断开 → PLC 读到 <code>0</code> → <strong>立刻安全停机并报警！</strong></li>
+          </ul>
+        </div>
+        <div class="box" style="border:3px solid var(--rose);background:#fff1f2;">
+          <h3>❌ 致命设计：急停接常开（NO · Normally Open）</h3>
+          <ul>
+            <li>平时按钮没按下：触点断开 → PLC 读到 <code>0</code>（正常运行）。</li>
+            <li>如果半年前急停端子螺丝震松掉了：PLC 依然读到 <code>0</code>，<strong>全厂毫无察觉！</strong></li>
+            <li><strong>灾难时刻</strong>：工人手被夹住疯狂拍急停——因为线早就断了，信号根本送不进 PLC，酿成重大事故！</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box" style="background:#0f172a;color:#fde68a;text-align:center;">
+        <p style="color:#fde68a;font-weight:900;font-size:15px;">🛡️ 记住这句工程金句：所有【停止按钮、急停按钮、超程限位、安全光幕】，在工业界统统必须采用常闭（NC）或双通道安全继电器！</p>
+      </div>
+    `,
+    coach: "这道题在汇川、基恩士、新能源产线自动化测试面试里几乎逢面必问，今天直接封死满分！"
+  },
+  {
+    tag: "五、本地 Python 仿真实验室",
+    title: "立刻运行 day03_sensor_adc_lab.py，一键验算 ADC、断线与接线！",
+    sub: "把今天的 4-20mA 活零点解码算法 + 12位 ADC 反算 + NPN/PNP 真值表全部写进了你的本地实验室脚本！",
+    html: `
+      <div class="box" style="border-left:4px solid var(--blue);">
+        <h3>💻 PowerShell 一键运行命令</h3>
+        <div class="code" style="color:#fde68a;">D:\\Spring2027_EE_Lab\\.venv\Scripts\python.exe D:\\Spring2027_EE_Lab\\02_Project1_Modbus_Monitor\day03_sensor_sim\day03_sensor_adc_lab.py</div>
+      </div>
+      <div class="box" style="border-left:4px solid var(--green);">
+        <h3>✅ 实测真实输出对照（已在你的本地环境跑通）</h3>
+        <div class="code" style="font-size:12.6px;color:#86efac;">ADC=   0 -&gt;  0.00mA -&gt; [严重故障] 电流仅 0.00mA (&lt;3.2mA)，判定传感器断线或 24V 掉电！
+ADC= 819 -&gt;  4.00mA -&gt; [正常] 4.00mA -&gt; 0.00℃ (量程占比 0.0%)
+ADC=2457 -&gt; 12.00mA -&gt; [正常] 12.00mA -&gt; 100.00℃ (量程占比 50.0%)
+ADC=4095 -&gt; 20.00mA -&gt; [正常] 20.00mA -&gt; 200.00℃ (量程占比 100.0%)
+实验B 22.50mA       -&gt; [OVER_RANGE_SHORT] 判定线路短路或超量程！
+[触发亮灯!] NPN + COM接+24V + 检测到物体 -&gt; 黑线拉低 0V (漏型吸入电流) -&gt; PLC X0 = 1
+[接线错误!] NPN + COM接 0V  + 检测到物体 -&gt; 无压差！无论有无物体，PLC输入灯永远不亮！</div>
+      </div>
+    `,
+    coach: "你可以试着把脚本里的量程 range_max=200.0 改成 10.0 (MPa 压力表)，看看 16mA 输出多少 MPa！"
+  },
+  {
+    tag: "🎤 FAE / 硬件测试魔鬼拷打 · 3D 翻牌",
+    title: "合上笔记！先大声口述回答这 3 道基恩士/汇川高频真题",
+    sub: "点卡片翻转核对满分话术，把知识点变成脱口而出的面试肌肉记忆！",
+    type: "flip",
+    coach: "每道题都包含「原理 + 避坑 + 排障动作」三段式结构，面试官最吃这一套！"
+  },
+  {
+    tag: "🏆 前三课工控地基全通关！",
+    title: "Day 01 + Day 02 + Day 03 完美收官，下一步启动项目一！",
+    sub: "你已经系统掌握了「变频器机电原理 → Modbus 协议与 HEX/CRC16 → 工业传感器与安全电路」整套地基！",
+    html: `
+      <div class="grid-3">
+        <div class="box" style="border-top:4px solid var(--blue);">
+          <h3>✅ Day 01 变频器与闭环</h3>
+          <p>电控柜 · 540V母线 · IGBT PWM · 47行代码 + 双终端实验 A(0x02)/B(超温降速)。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--purple);">
+          <h3>✅ Day 02 报文与 CRC16</h3>
+          <p>01 03 00 01 00 05 D4 09 · CRC 小端 &lt;H · RTU vs TCP 7B MBAP + T3.5 分帧。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--green);">
+          <h3>✅ Day 03 传感器与安全</h3>
+          <p>四大传感器避坑 · N负P正公共端反着接 · 4-20mA 活零点 · 急停常闭 Fail-Safe。</p>
+        </div>
+      </div>
+      <div class="box" style="background:#0f172a;color:#fff;text-align:center;padding:20px;">
+        <h3 style="color:#6ee7b7;font-size:20px;">🚀 下一阶段预告：Day 04 虚拟串口与 RS485 排障 → 第 2 周正式开发《PyQt6 + Modbus 工业监控上位机》！</h3>
+        <p style="color:#cbd5e1;margin-top:6px;">现在完成今日打卡 + 睡前 3 分钟瞄一眼 <code>Day03_3分钟艾宾浩斯复习卡.md</code>，痛快去休息吧！</p>
+      </div>
+    `,
+    coach: "前三课打得如此扎实，后面魔改开源项目做 PyQt6 上位机和 Pytest 测试框架你会越做越上瘾！"
+  },
+];
+
+function render() {
+  const s = SLIDES[cur];
+  document.getElementById("chBar").innerHTML = CHAPTERS.map(c => {
+    const act = (cur + 1) >= c.range[0] && (cur + 1) <= c.range[1];
+    return `<button class="ch-btn ${act ? 'active' : ''}" onclick="jump(${c.range[0]-1})">${c.name}</button>`;
+  }).join("");
+  document.getElementById("progFill").style.width = ((cur + 1) / SLIDES.length * 100) + "%";
+
+  let body = s.html || "";
+  if (s.type === "video") {
+    body = `
+      <div class="theater" id="theaterBox">
+        <video id="lessonVid" controls preload="metadata" src="video.mp4"></video>
+        <div class="quiz-ov" id="quizOv"><div class="quiz-box" id="quizBox"></div></div>
+      </div>
+      <div class="vctrl">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:12px;font-weight:800;color:var(--muted);">章节直达：</span>
+          ${VID_CHS.map(c => `<button class="pill" onclick="seekVid(${c.t})">${c.label}</button>`).join("")}
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label style="font-size:12px;font-weight:800;">倍速 <span id="spdVal">1.0x</span></label>
+          <input type="range" min="0.5" max="2.5" step="0.1" value="1.0" oninput="setSpd(this.value)" style="width:110px;" />
+          <button class="pill" style="background:var(--green);color:#fff;border-color:var(--green);" onclick="fsTheater()">⛶ 视频全屏(含答题)</button>
+        </div>
+      </div>
+    `;
+  } else if (s.type === "npn_sim") {
+    const compat = (simSensor === "NPN" && simCom === "+24V") || (simSensor === "PNP" && simCom === "0V");
+    const plcOn = compat && simObj;
+    const outVolt = !simObj ? "悬空 (高阻)" : (simSensor === "NPN" ? "0V (拉低吸入电流)" : "+24V (输出吐出电流)");
+    body = `
+      <div class="grid-3">
+        <div class="box">
+          <h3>① 选传感器类型</h3>
+          <div style="display:flex;gap:8px;">
+            <button class="nav-btn ${simSensor==='NPN'?'primary':''}" onclick="setSim('s','NPN')">NPN (日系漏型)</button>
+            <button class="nav-btn ${simSensor==='PNP'?'primary':''}" onclick="setSim('s','PNP')">PNP (欧系源型)</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>② 接 PLC 公共端 (COM/S/S)</h3>
+          <div style="display:flex;gap:8px;">
+            <button class="nav-btn ${simCom==='+24V'?'primary':''}" onclick="setSim('c','+24V')">COM 接 +24V</button>
+            <button class="nav-btn ${simCom==='0V'?'primary':''}" onclick="setSim('c','0V')">COM 接 0V</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>③ 金属物体靠近探头？</h3>
+          <div style="display:flex;gap:8px;">
+            <button class="nav-btn ${simObj?'primary':''}" onclick="setSim('o',true)">🔩 有物体靠近</button>
+            <button class="nav-btn ${!simObj?'primary':''}" onclick="setSim('o',false)">⬜ 无物体</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2" style="flex:1;">
+        <div class="box" style="justify-content:center;gap:14px;border:2.5px solid var(--blue);">
+          <h3>📡 传感器现场状态</h3>
+          <div style="display:flex;align-items:center;gap:16px;">
+            <div class="led ${simObj?'on':'off'}">${simObj?'感应':'待机'}</div>
+            <div>
+              <div style="font-weight:900;font-size:16px;">传感器类型：${simSensor} | 黑线输出：${outVolt}</div>
+              <div style="font-size:13.5px;color:var(--sec);margin-top:4px;">棕线=+24V，蓝线=0V（供电正常，只要有物体感应灯就亮！）</div>
+            </div>
+          </div>
+        </div>
+        <div class="box" style="justify-content:center;gap:14px;border:3px solid ${!compat?'var(--rose)':plcOn?'var(--green)':'var(--border)'};background:${!compat?'#fff1f2':plcOn?'#ecfdf5':'var(--elev)'};">
+          <h3>🖥️ PLC 输入口 X0 状态</h3>
+          <div style="display:flex;align-items:center;gap:16px;">
+            <div class="led ${plcOn?'on':'off'}">${plcOn?'X0=1':'X0=0'}</div>
+            <div style="font-weight:900;font-size:15.5px;color:${!compat?'var(--rose)':plcOn?'var(--green)':'var(--sec)'};">
+              ${!compat
+                ? '❌ 极性接反！' + simSensor + ' 搭配 COM 接 ' + simCom + ' 两端同电位无压差，PLC 输入灯永远不亮！'
+                : (plcOn ? '✅ 极性完美匹配！形成 24V 电流回路，PLC 输入灯 X0 成功点亮！' : '⏳ 接线极性正确，当前无物体靠近，待机 X0 = 0。')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (s.type === "ma_sim") {
+    const ma = parseFloat(simMA);
+    const adc = Math.round(Math.min(4095, Math.max(0, (ma / 20.0) * 4095)));
+    let st = "OK", color = "var(--green)", bg = "#ecfdf5", msg = "";
+    if (ma < 3.2) { st = "🚨 WIRE_BREAK 断线/掉电报警！"; color = "var(--rose)"; bg = "#fff1f2"; msg = "电流 < 3.2mA，系统 100% 确定传感器断线或 24V 掉电，立刻保护停机！"; }
+    else if (ma > 20.8) { st = "⚡ OVER_RANGE_SHORT 短路/超限！"; color = "var(--amber)"; bg = "#fef3c7"; msg = "电流 > 20.8mA，判定信号线短接 +24V 电源或严重超量程！"; }
+    else if (ma < 3.8) { st = "⚠️ UNDER_RANGE 零点下漂预警"; color = "var(--amber)"; bg = "#fef3c7"; msg = "略低于 4mA，建议排查零点校准。"; }
+    else {
+      const temp = ((ma - 4.0) / 16.0) * 200.0;
+      st = `✅ 正常测量：${temp.toFixed(1)} ℃`;
+      msg = `量程占比 ${(((ma-4)/16)*100).toFixed(1)}% | 12位 PLC ADC 原始码值 ≈ ${adc}`;
+    }
+    const v10 = Math.max(0, Math.min(10, (ma / 20.0) * 10.0));
+    const fakeTemp10v = (v10 / 10.0) * 200.0;
+    body = `
+      <div class="box" style="background:#eff6ff;border-color:var(--blue);">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <strong style="font-size:15px;">当前模拟电流：<span style="font-family:Consolas,monospace;font-size:22px;color:var(--blue);">${ma.toFixed(1)} mA</span></strong>
+          <input type="range" min="0" max="23" step="0.5" value="${ma}" oninput="setMA(this.value)" style="flex:1;min-width:180px;" />
+          <button class="pill" style="border-color:var(--rose);color:var(--rose);" onclick="setMA(0)">🐀 模拟老鼠咬断线 (0mA)</button>
+          <button class="pill" onclick="setMA(4)">❄️ 真零点 0℃ (4mA)</button>
+          <button class="pill" onclick="setMA(12)">🔥 半量程 100℃ (12mA)</button>
+          <button class="pill" onclick="setMA(20)">🌡️ 满量程 200℃ (20mA)</button>
+          <button class="pill" style="border-color:var(--amber);color:var(--amber);" onclick="setMA(22.5)">⚡ 模拟短路 (22.5mA)</button>
+        </div>
+      </div>
+      <div class="grid-2" style="flex:1;">
+        <div class="box" style="border:3px solid ${color};background:${bg};justify-content:center;">
+          <h3>✅ 4~20mA 工业电流环系统（0~200℃）</h3>
+          <div style="font-size:26px;font-weight:900;color:${color};margin:6px 0;">${st}</div>
+          <p style="font-size:15px;font-weight:700;color:var(--text);">${msg}</p>
+        </div>
+        <div class="box" style="border:2.5px solid #94a3b8;justify-content:center;">
+          <h3>❌ 对比：普通 0~10V 电压系统（同工况）</h3>
+          <div style="font-size:24px;font-weight:900;color:#475569;margin:6px 0;">读数：${ma===0 ? '0.0℃ (误以为是正常0度!)' : fakeTemp10v.toFixed(1) + ' ℃ (远传还会偏低)'}</div>
+          <p style="font-size:14.5px;color:var(--sec);">${ma===0 ? '😱 致命隐患：线已经彻底断了，但 0~10V 读到 0V 还以为炉温降到 0℃，继续疯狂加热直接烧毁设备！' : '拉线超过 50 米会因导线电阻压降导致测量严重偏低，且极易受变频器干扰！'}</p>
+        </div>
+      </div>
+    `;
+  } else if (s.type === "flip") {
+    const cards = [
+      { q: "FAE 真题 1：\n『传感器感应灯亮了，但 PLC 输入灯 X0 死活不亮，你怎么一步步排查？』", a: "【满分回答】① 首先看铭牌核对 NPN/PNP 是否与 PLC 公共端 COM/S/S 极性反着配对（NPN 触发拉低 0V 必须配 +24V 公共端；PNP 输出 +24V 必须配 0V 公共端）；② 用万用表直流档测黑线对 0V 电压确认传感器输出级未烧；③ 检查多台 24V 电源是否已共地(0V 短接)；④ 拆黑线短接测试 PLC 通道光耦是否完好！" },
+      { q: "FAE 真题 2：\n『为什么工业模拟量首选 4~20mA 而不是 0~10V？』", a: "【满分回答】三大核心原因：① 串联电路电流处处相等，拉线 100~200 米零压降衰减；② 低阻 250Ω 采样回路抗变频器电磁干扰远强于高阻电压；③ 最关键的「4mA 活零点自诊断」——4mA 对应 0% 真零点，一旦电流跌到 3.2mA 以下（如 0mA）系统秒报断线/掉电，而 0~10V 读到 0V 分不清真零点还是断线！且 4mA 还能直接给二线制变送器供电、20mA 满足防爆安全！" },
+      { q: "FAE 真题 3：\n『急停按钮为什么必须接常闭 NC？测透明玻璃瓶怎么选光电？』", a: "【满分回答】① 急停必接常闭 NC 遵循 Fail-Safe（故障导向安全）：平时闭合通电，无论人拍急停还是急停线松脱断裂，PLC 均立刻失电停机；若接常开 NO，断线平时无察觉，危急时刻拍不死！② 测透明玻璃瓶不能用普通漫反射（光会穿透），应选透明体专用偏振同轴光电或超声波传感器；测纯黑哑光件应对射或背景抑制型(BGS)！" },
+    ];
+    body = `<div class="flip-grid">${cards.map(c => `<div class="flip" onclick="this.classList.toggle('flipped')"><div class="flip-in"><div class="fside ffront"><div style="font-size:12.5px;font-weight:800;color:var(--green);">点击卡片翻转看满分答案 ↻</div><div style="font-size:18px;font-weight:900;line-height:1.55;white-space:pre-line;">${c.q}</div><div style="font-size:12px;color:var(--muted);">先大声口述一遍再翻牌！</div></div><div class="fside fback"><div style="font-size:12.5px;font-weight:800;color:var(--blue);">✅ FAE 满分答法</div><div style="font-size:13.8px;line-height:1.68;margin-top:8px;">${c.a}</div></div></div></div>`).join("")}</div>`;
+  }
+
+  document.getElementById("slideCard").innerHTML = `
+    <div class="tag-row"><span class="tag">${s.tag}</span><span class="page-num">第 ${cur+1} / ${SLIDES.length} 页</span></div>
+    <h1>${s.title}</h1>
+    <div class="sub">${s.sub}</div>
+    <div class="body">${body}</div>
+    <div class="coach">💡 <strong>教练贴士：</strong>${s.coach}</div>
+  `;
+  if (s.type === "video") bindVideo();
+}
+
+function bindVideo() {
+  const v = document.getElementById("lessonVid");
+  if (!v) return;
+  v.addEventListener("timeupdate", () => {
+    for (const cp of VIDEO_CPS) {
+      if (!passedCPs.has(cp.id) && v.currentTime >= cp.time && v.currentTime < cp.time + 1.2) {
+        v.pause(); showQuiz(cp); break;
+      }
+    }
+  });
+}
+function showQuiz(cp) {
+  currentQuizId = cp.id;
+  const ov = document.getElementById("quizOv"), bx = document.getElementById("quizBox");
+  bx.innerHTML = `<div style="font-size:13px;font-weight:900;color:var(--green);">${cp.badge}</div><div style="font-size:18px;font-weight:900;line-height:1.45;">${cp.q}</div><div style="display:flex;flex-direction:column;gap:8px;">${cp.opts.map((o,i)=>`<button class="qopt" onclick="ansQuiz('${cp.id}',${i},this)">${o}</button>`).join("")}</div><div id="qExp" style="display:none;padding:11px 14px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:13.5px;line-height:1.55;"></div><div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;"><button class="pill" onclick="rewindCP(${cp.rewind})">⏪ 回看这一段</button><button class="nav-btn primary" id="qCont" style="display:none;" onclick="closeQuiz()">继续看视频 ▶</button></div>`;
+  ov.classList.add("show");
+}
+function ansQuiz(id, idx, btn) {
+  const cp = VIDEO_CPS.find(x => x.id === id), exp = document.getElementById("qExp"), cont = document.getElementById("qCont");
+  if (idx === cp.ans) { btn.classList.add("ok"); passedCPs.add(id); exp.style.background="#ecfdf5"; exp.style.color="#065f46"; exp.innerHTML="✅ <strong>答对了！</strong>"+cp.exp; exp.style.display="block"; cont.style.display="inline-block"; }
+  else { btn.classList.add("bad"); exp.style.background="#fff1f2"; exp.style.color="#9f1239"; exp.innerHTML="❌ 答错了，正确答案是 "+"ABCD"[cp.ans]+"。"+cp.exp+" 可以再选一次、回看这一段，或者先继续看视频。"; exp.style.display="block"; cont.style.display="inline-block"; }
+}
+function closeQuiz() { const cp = VIDEO_CPS.find(x => x.id === currentQuizId); if (cp) passedCPs.add(cp.id); document.getElementById("quizOv").classList.remove("show"); const v=document.getElementById("lessonVid"); if(v){ if(cp && v.currentTime < cp.time + 1.3) v.currentTime = cp.time + 1.3; v.play(); } }
+function rewindCP(t) { const cp = VIDEO_CPS.find(x => x.id === currentQuizId); if (cp) { for (const c of VIDEO_CPS) { if (c.time < cp.time) passedCPs.add(c.id); } passedCPs.delete(cp.id); } document.getElementById("quizOv").classList.remove("show"); const v=document.getElementById("lessonVid"); if(v){v.currentTime=t;v.play();} }
+function seekVid(t) { const v=document.getElementById("lessonVid"); if(v){v.currentTime=t;v.play();} }
+function setSpd(val) { const v=document.getElementById("lessonVid"); if(v) v.playbackRate=parseFloat(val); document.getElementById("spdVal").textContent=parseFloat(val).toFixed(1)+"x"; }
+function fsTheater() { const b=document.getElementById("theaterBox"); if(!b)return; if(!document.fullscreenElement) b.requestFullscreen(); else document.exitFullscreen(); }
+function toggleFS() { if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+function go(d) { cur = Math.max(0, Math.min(SLIDES.length - 1, cur + d)); render(); }
+function jump(i) { cur = Math.max(0, Math.min(SLIDES.length - 1, i)); render(); }
+function setSim(k, val) { if(k==='s') simSensor=val; else if(k==='c') simCom=val; else simObj=val; render(); }
+function setMA(val) { simMA = val; render(); }
+
+document.addEventListener("keydown", e => {
+  if (document.activeElement.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") go(1);
+  else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key.toLowerCase() === "f") toggleFS();
+});
+render();
+</script>
+</body>
+</html>

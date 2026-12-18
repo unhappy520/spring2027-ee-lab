@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 04 · RS-485 差分排障</title>
+<style>body{margin:0;background:#FBF8F1;color:#333;font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:19px;line-height:1.75}
+main{max-width:880px;margin:0 auto;padding:24px 18px 60px}h1{font-size:31px}h2{margin-top:36px}
+.sec,.q,.flash{background:#fff;border:2px solid #eadfce;border-radius:16px;padding:18px 22px;margin:14px 0}
+.key{background:#fdf0d8;border-radius:10px;padding:10px 16px}
+button{font-size:18px;padding:9px 18px;border-radius:99px;border:2px solid #e8a13a;background:#fff;cursor:pointer;margin:5px 6px 5px 0}
+button.opt{display:block;width:100%;text-align:left;border-color:#ddd}
+button.right{background:#e2f4e2;border-color:#4caf50}button.wrong{background:#fde3e3;border-color:#e57373}
+.fb{display:none;margin-top:10px}.back{display:none;color:#555}</style></head><body><main>
+<p><a href="../">← 回学习站首页</a></p>
+<h1>Day 04 · RS-485 差分排障</h1>
+<p>🎬 视频制作中，先看讲解、做闯关题。</p>
+
+<h2>一、差分：只看两根线的差</h2>
+<div class="sec">RS-485 用两根线传一个信号，接收器只看它们的<b>电压差</b>：差值大于 +200mV 读 1，小于 −200mV 读 0，中间是未定区。就像两个人站在跷跷板两头，你只关心谁高谁低，整个跷跷板被抬高多少不影响判断——外界干扰同时耦合到两根线上，做差就抵消了。前提是双绞线，且共模电压不超出 −7~+12V。</div>
+
+<h2>二、公共端不能省</h2>
+<div class="sec">两线制 RS-485 实际要三根导体：差分对 + 信号公共端。不接公共端，两边地电位差不可控，共模可能超限，轻则通讯不稳，重则烧收发器。</div>
+
+<h2>三、终端电阻：只加在物理两端</h2>
+<div class="sec">信号跑到线缆尽头会反射回来，像回声。两端各加一个等于电缆特性阻抗的电阻（典型 120Ω）把回声吸收掉。中间节点不要加：三个 120Ω 并联只有 40Ω，低于驱动器 54Ω 保证负载，信号会被拉低。
+<p class="key">断电测 A-B：约 60Ω = 两端终端都在；约 120Ω = 只有一端；约 40Ω = 多加了一个。</p></div>
+
+<h2>四、偏置：没人说话时把电平钉住</h2>
+<div class="sec">无人发送时空闲差分≈0，落在未定区，噪声会被当数据。偏置在一处（通常主站）用上拉+下拉把空闲电平钉到门限之上，Modbus 规范建议 450–650Ω、只在一处。注意留余量：两端直流终端+满载模型下 650Ω 实算只有约 191mV，低于 200mV 门限。</div>
+
+<h2>五、A/B 字母不能信</h2>
+<div class="sec">标准定义 A=反相、B=同相，但不少厂商反着标。信手册的同相/反相（D+/D-）定义，或空闲测电位：高的是同相端。接反不烧设备、就是不通，交换两线就能验证。</div>
+
+<h2>六、超时 vs 异常帧：排查方向完全不同</h2>
+<div class="sec"><b>超时</b> = 没人听懂，查物理层、极性、站号、波特率、校验位、CRC。<b>异常帧</b>（如 01 83 02）= 听懂了但拒绝，查功能码和寄存器地址表。能收到异常帧，恰恰证明物理层是通的。</div>
+
+<h2>闯关题</h2><div id="quiz"></div>
+<h2>复习卡（点开看答案）</h2><div id="cards"></div>
+
+<script>
+const Q=[
+{q:"终端电阻应该加在哪里？",o:["每台设备都加一个，越多越抗干扰","只加在主站一端","只加在总线物理两端，中间节点不加","加在离主站最远的一台就够了"],a:2,e:"终端等于电缆特性阻抗（典型 120Ω）吸收反射，只需两端；中间多加并联加重负载，三个并联只有 40Ω，低于 54Ω 保证负载。"},
+{q:"断电后测 A-B 约 60Ω，最可能说明什么？",o:["两端 120Ω 终端都在（120∥120=60）","总线短路了","只有一端有终端","偏置电阻坏了"],a:0,e:"120∥120=60Ω；约 120Ω 是只有一端，约 40Ω 是多加了一个。"},
+{q:"RS-485 接收器允许的共模电压范围是？",o:["0~5V","-2~+7V","±15V","-7~+12V"],a:3,e:"TIA-485 共模范围 -7~+12V，超出可能损坏收发器，这也是公共端不能省的原因。"},
+{q:"从站不回应，交换 A/B 后立刻正常。结论是？",o:["设备自愈了","原来极性接反；接反不烧设备，且各家 A/B 标注可能相反","波特率自动匹配了","终端电阻被激活了"],a:1,e:"以手册同相/反相定义或空闲电位测量为准，电位高的是同相端。"},
+{q:"收到 01 83 02 + 正确 CRC，说明什么？",o:["物理层断线","CRC 算法用错了","从站听懂了但拒绝：非法数据地址，查寄存器映射表","站号写错了"],a:2,e:"0x83=0x03+0x80 异常响应，0x02=非法数据地址；能回帧证明物理层、极性、站号、波特率都对。"}];
+const quiz=document.getElementById('quiz');
+Q.forEach((it,i)=>{const d=document.createElement('div');d.className='q';
+d.innerHTML='<b>第 '+(i+1)+' 题</b> '+it.q;
+it.o.forEach((o,j)=>{const b=document.createElement('button');b.className='opt';b.textContent='ABCD'[j]+'. '+o;
+b.onclick=()=>{const fb=d.querySelector('.fb');fb.style.display='block';
+if(j===it.a){b.className='opt right';fb.innerHTML='✅ 答对了。'+it.e;}
+else{b.className='opt wrong';fb.innerHTML='❌ 不对。'+it.e+'<br><button onclick="this.parentNode.style.display=\'none\'">继续下一题 →</button>';}};
+d.appendChild(b);});
+const fb=document.createElement('div');fb.className='fb';d.appendChild(fb);quiz.appendChild(d);});
+const C=[["判 1/0 的门限？为什么抗干扰？","差值 >+200mV 读 1、<-200mV 读 0。只看差值，共模干扰做差抵消（前提：双绞+共模不超 -7~+12V）。"],
+["终端电阻加在哪、多少？","物理两端各一个，等于特性阻抗（典型 120Ω），反射系数为 0。中间不加。"],
+["测 A-B 60/120/40Ω 分别说明？","60=两端都在；120=只有一端；40=多加了一个。"],
+["偏置解决什么？取值位置？","空闲电平钉到门限之上，只在一处，450–650Ω 留余量（650Ω 满载模型约 191mV 不够）。"],
+["A/B 为什么不能信？","厂商标注可能相反。信同相/反相定义或测空闲电位，高的是同相端。"],
+["超时 vs 异常帧排查方向？","超时查物理层/参数；异常帧查功能码和地址表。"],
+["「32 台、1200 米」为什么不能无条件背？","32 是单位负载；1200m 只在 ≤100kbps 成立，速率与距离权衡。"],
+["两线制实际几根导体？","三根：差分对+公共端。不接公共端共模可能超限。"]];
+const cards=document.getElementById('cards');
+C.forEach(c=>{const d=document.createElement('div');d.className='flash';
+d.innerHTML='<b>'+c[0]+'</b><div class="back">'+c[1]+'</div>';
+d.onclick=()=>{const b=d.querySelector('.back');b.style.display=b.style.display==='block'?'none':'block';};
+cards.appendChild(d);});
+</script></main></body></html>

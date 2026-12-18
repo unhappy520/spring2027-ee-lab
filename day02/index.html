@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 02 · Modbus RTU vs TCP 原始 HEX 报文解剖与 CRC16（互动网页版 PPT）</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --stage: #ffffff; --elev: #f8fafc; --border: rgba(15,23,42,0.12);
+    --text: #0f172a; --sec: #334155; --muted: #64748b;
+    --blue: #0284c7; --green: #059669; --amber: #d97706; --rose: #e11d48; --purple: #7c3aed;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background: radial-gradient(circle at 12% 12%, rgba(2,132,199,0.09), transparent 36%),
+                radial-gradient(circle at 88% 88%, rgba(124,58,237,0.08), transparent 36%), var(--bg);
+    color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .topbar { height: 54px; padding: 0 20px; background: rgba(255,255,255,0.95); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 900; font-size: 15px; white-space: nowrap; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+  .chs { display: flex; gap: 6px; overflow-x: auto; }
+  .ch-btn { padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: .2s; }
+  .ch-btn:hover { background: #e2e8f0; color: var(--text); }
+  .ch-btn.active { background: rgba(2,132,199,0.12); color: var(--blue); border-color: rgba(2,132,199,0.35); }
+  .tbtn { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--text); }
+  .stage-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 14px 24px; overflow: hidden; }
+  .card { width: 100%; max-width: 1360px; height: 100%; max-height: 785px; background: var(--stage); border: 1.5px solid var(--border); border-radius: 22px; box-shadow: 0 18px 40px -14px rgba(15,23,42,0.14); padding: 24px 32px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+  .tag-row { display: flex; align-items: center; justify-content: space-between; }
+  .tag { padding: 4px 12px; border-radius: 999px; background: rgba(2,132,199,0.11); color: var(--blue); font-weight: 800; font-size: 12.5px; }
+  .page-num { font-size: 13px; font-weight: 700; color: var(--muted); }
+  h1 { font-size: 27px; font-weight: 900; line-height: 1.25; }
+  .sub { font-size: 14.5px; color: var(--sec); line-height: 1.55; }
+  .body { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .box { background: var(--elev); border: 1.5px solid var(--border); border-radius: 15px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .box h3 { font-size: 16.5px; font-weight: 800; }
+  .box p, .box li { font-size: 13.8px; line-height: 1.62; color: var(--sec); }
+  .box ul { padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  .code { background: #0f172a; color: #e2e8f0; border-radius: 14px; padding: 16px 18px; font-family: "Cascadia Code", Consolas, monospace; font-size: 13.5px; line-height: 1.65; overflow-x: auto; white-space: pre; }
+  .coach { background: linear-gradient(90deg, rgba(5,150,105,0.08), rgba(2,132,199,0.06)); border-left: 4px solid var(--green); border-radius: 10px; padding: 10px 14px; font-size: 13.2px; color: var(--sec); line-height: 1.55; flex-shrink: 0; }
+  .foot { height: 52px; padding: 0 24px; background: rgba(255,255,255,0.95); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .nav-btn { padding: 7px 18px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; font-size: 13.5px; font-weight: 800; cursor: pointer; color: var(--text); }
+  .nav-btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .prog { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; margin: 0 22px; overflow: hidden; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--purple)); transition: width .25s; }
+  .theater { position: relative; width: 100%; max-width: 980px; margin: 0 auto; aspect-ratio: 16/9; background: #0f172a; border-radius: 16px; overflow: hidden; border: 2px solid #1e293b; }
+  .theater video { width: 100%; height: 100%; display: block; background: #000; }
+  .vctrl { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; max-width: 980px; margin: 0 auto; width: 100%; padding: 8px 14px; background: var(--elev); border: 1px solid var(--border); border-radius: 12px; }
+  .pill { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .pill:hover { border-color: var(--blue); color: var(--blue); }
+  .quiz-ov { position: absolute; inset: 0; background: rgba(15,23,42,0.88); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99; }
+  .quiz-ov.show { display: flex; }
+  .quiz-box { width: 100%; max-width: 680px; background: #fff; color: var(--text); border-radius: 18px; padding: 24px 28px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 24px 50px rgba(0,0,0,0.45); }
+  .qopt { text-align: left; padding: 11px 15px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--elev); font-size: 14px; font-weight: 700; cursor: pointer; transition: .15s; }
+  .qopt:hover { border-color: var(--blue); background: rgba(2,132,199,0.08); }
+  .qopt.ok { border-color: var(--green); background: rgba(5,150,105,0.14); color: #065f46; }
+  .qopt.bad { border-color: var(--rose); background: rgba(225,29,72,0.12); color: #9f1239; }
+  .byte-btn { border-radius: 14px; padding: 14px 10px; text-align: center; cursor: pointer; border: 2.5px solid var(--border); background: #fff; transition: .18s; }
+  .byte-btn:hover, .byte-btn.active { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(2,132,199,0.16); }
+  .flip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; flex: 1; }
+  .flip { perspective: 1000px; cursor: pointer; min-height: 290px; }
+  .flip-in { position: relative; width: 100%; height: 100%; transition: transform .55s; transform-style: preserve-3d; }
+  .flip.flipped .flip-in { transform: rotateY(180deg); }
+  .fside { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid var(--border); }
+  .ffront { background: linear-gradient(145deg, #eff6ff, #ffffff); border-color: rgba(2,132,199,0.35); }
+  .fback { background: linear-gradient(145deg, #ecfdf5, #ffffff); border-color: rgba(5,150,105,0.45); transform: rotateY(180deg); overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.2px; }
+  th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; }
+  th { background: #eff6ff; font-weight: 800; color: var(--blue); }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><div class="dot"></div><span>Day 02 · Modbus RTU/TCP 原始 HEX 报文解剖与 CRC16</span></div>
+  <div class="chs" id="chBar"></div>
+  <button class="tbtn" onclick="toggleFS()">⛶ 全屏放映 (F)</button>
+</div>
+<div class="stage-wrap"><div class="card" id="slideCard"></div></div>
+<div class="foot">
+  <button class="nav-btn" onclick="go(-1)">← 上一页</button>
+  <div class="prog"><div class="prog-fill" id="progFill"></div></div>
+  <button class="nav-btn primary" onclick="go(1)">下一页 →</button>
+</div>
+
+<script>
+const CHAPTERS = [
+  { name: "🎬 完整视频课堂", range: [1, 2] },
+  { name: "一、HEX与大小端", range: [3, 4] },
+  { name: "二、RTU 8字节解剖", range: [5, 7] },
+  { name: "三、CRC16 防伪指纹", range: [8, 11] },
+  { name: "四、RTU 对比 TCP", range: [12, 14] },
+  { name: "五、代码实操与面试", range: [15, 18] },
+];
+const VID_CHS = [{"label": "1. 十六进制与字节", "t": 0.3}, {"label": "2. RTU 8字节解剖", "t": 76.3}, {"label": "3. CRC16 防伪指纹", "t": 132.7}, {"label": "4. RTU 对比 TCP", "t": 198.1}, {"label": "5. 手搓代码与实验", "t": 275.0}];
+const VIDEO_CPS = [{"id": "d2_c1", "time": 131.67, "rewind": 76.27, "badge": "📦 第 1 关 · 8 字节 RTU 与异常码", "q": "向 1 号变频器读 5 个保持寄存器，若起始地址错写成 00 00，抓包看到回包 01 83 02 ...，其中 83 和 02 分别代表什么？", "opts": ["A. 正常返回 0x83 个字节数据", "B. 0x03 + 0x80 = 0x83（读保持寄存器发生异常），0x02 = 非法数据地址", "C. 83 号从站回复了 2 个寄存器", "D. CRC16 校验码错误"], "ans": 1, "exp": "Modbus 异常回包会把功能码最高位置 1（+0x80），0x03 变 0x83；紧跟的 0x02 表示非法数据地址（常见于 40001 与 0-based 偏移差 1）。"}, {"id": "d2_c2", "time": 196.99, "rewind": 132.73, "badge": "🛡️ 第 2 关 · CRC16 超级大坑", "q": "对前 6 字节 01 03 00 01 00 05 算出 CRC-16/MODBUS 为 0x09D4，发到 RS-485 总线上时最后两个字节必须写成什么顺序？", "opts": ["A. 09 D4（大端，高字节在前）", "B. D4 09（小端，低字节在前、高字节在后，Python 用 struct.pack('<H', crc)）", "C. 00 00（可以省略）", "D. 09 09（重复高字节）"], "ans": 1, "exp": "前 6 字节数据体是大端 >BBHH，唯独末尾 2 字节 CRC16 必须低字节在前、高字节在后（<H），写反变频器直接静默拒收！"}, {"id": "d2_c3", "time": 273.96, "rewind": 198.1, "badge": "🌐 第 3 关 · RTU vs TCP 终极对比", "q": "Modbus TCP 相比 Modbus RTU 在报文结构上做了哪两处最核心改动？", "opts": ["A. 保留 CRC16，并把功能码改成 0x83", "B. 砍掉末尾 2 字节 CRC16（由 TCP/以太网底层兜底校验），并在头部加上 7 字节 MBAP 报头", "C. 把所有数据改成十进制字符串", "D. 必须靠 T3.5 静默时间区分每一帧"], "ans": 1, "exp": "TCP 底层已提供可靠校验与重传，因此 Modbus TCP 砍掉 CRC16，新增 7 字节 MBAP（事务ID+协议ID+长度+单元ID），且靠 Length 字段精准分帧！"}];
+
+let cur = 0;
+let passedCPs = new Set();
+let currentQuizId = null;
+let hexInputVal = 900;
+let selectedByteIdx = 0;
+let crcBytes = [0x01, 0x03, 0x00, 0x01, 0x00, 0x05];
+let crcTamperIdx = -1;
+
+function calcCRC16(arr) {
+  let crc = 0xFFFF;
+  for (const b of arr) {
+    crc ^= (b & 0xFF);
+    for (let i = 0; i < 8; i++) {
+      crc = (crc & 1) ? ((crc >>> 1) ^ 0xA001) : (crc >>> 1);
+    }
+  }
+  return crc & 0xFFFF;
+}
+function hex2(n) { return (n & 0xFF).toString(16).toUpperCase().padStart(2, '0'); }
+
+const RTU_BYTES_INFO = [
+  { h: "01", name: "从站地址 (Slave ID)", c: "#0284c7", desc: "指定这封挂号信寄给 485 总线上哪一台设备。合法范围 1~247（0 为广播地址，所有设备只执行不回包）。本例 0x01 = 1 号虚拟变频器。" },
+  { h: "03", name: "功能码 (Function Code)", c: "#059669", desc: "动作编号！0x03 = Read Holding Registers（读保持寄存器）。若想改写单寄存器用 0x06，读开关线圈用 0x01，批量写用 0x10。" },
+  { h: "00", name: "起始地址 · 高字节", c: "#d97706", desc: "Modbus 地址占 2 字节（0~65535），大端序（高字节在前）。00 01 合起来 = 0x0001 = 地址 1。" },
+  { h: "01", name: "起始地址 · 低字节", c: "#d97706", desc: "与前一字节组成起始地址 0x0001。若错写成 00 00，Day 01 仿真器会立刻回 01 83 02 拒绝访问！" },
+  { h: "00", name: "读取数量 · 高字节", c: "#7c3aed", desc: "表示连续读取多少个 16 位寄存器（最多单次读 125 个）。大端高字节 00。" },
+  { h: "05", name: "读取数量 · 低字节", c: "#7c3aed", desc: "00 05 合起来 = 5 个寄存器（地址 1~5：设定转速、实测转速、IGBT 温度×10、母线电压、运行状态）。" },
+  { h: "D4", name: "CRC16 · 低字节 (先发!)", c: "#e11d48", desc: "超级大坑！前 6 字节算出 CRC16 = 0x09D4，但 Modbus RTU 规定【低字节 D4 在前、高字节 09 在后】！Python 必须用 struct.pack('<H', crc)！" },
+  { h: "09", name: "CRC16 · 高字节 (后发!)", c: "#e11d48", desc: "与 D4 组成完整 16 位防伪指纹 0x09D4。只要前面任意 1 比特被电焊电磁干扰翻转，重算值立刻雪崩不同，接收端直接丢弃报文！" },
+];
+
+const SLIDES = [
+  {
+    tag: "🎬 Day 02 完整正课视频剧场",
+    title: "先把完整动画正课看透：Modbus RTU/TCP 报文与 CRC16",
+    sub: "先看 5 分钟高清真口型精讲视频（含全屏自动弹出 3 道闯关题 + 0.1x 精细倍速），再用后面 17 页把每个字节和在线模拟器玩透！",
+    type: "video",
+    coach: "点击【⛶ 视频全屏】后，到关键时间点会自动暂停并在全屏画面上弹出闯关题，答对继续播放！"
+  },
+  {
+    tag: "📍 今日作战地图",
+    title: "为什么研发测试和 FAE 面试官最爱拿一串 HEX 考你？",
+    sub: "因为只要你能把 01 03 00 01 00 05 D4 09 当场逐字节翻译出来，面试官瞬间知道你真抓过包、不是背八股文的纸上谈兵！",
+    html: `
+      <div class="grid-3">
+        <div class="box" style="border-top:4px solid var(--blue);">
+          <h3>🎯 掌握度目标 1：肉眼秒解 HEX</h3>
+          <p>能把任意十进制转速/温度（如 900 RPM、1500 RPM、598）拆成大端 2 字节 HEX，一眼看穿抓包日志。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--rose);">
+          <h3>🎯 掌握度目标 2：手写 CRC16 验真</h3>
+          <p>吃透 CRC-16/MODBUS（初值 0xFFFF、多项式 0xA001）与<strong>低字节在前（&lt;H）</strong>大坑，亲手做电磁干扰篡改实验。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--purple);">
+          <h3>🎯 掌握度目标 3：RTU vs TCP 通杀</h3>
+          <p>一针见血答出 7 字节 MBAP 报头组成、TCP 为什么砍掉 CRC16，以及 RS-485 串口的 T3.5 静默分帧机制。</p>
+        </div>
+      </div>
+      <div class="box" style="background:#eff6ff;border-color:rgba(2,132,199,0.3);">
+        <h3>⏱️ 今日反内耗 2 小时节奏</h3>
+        <p>① 看视频 + 刷完本 PPT（45 min）→ ② 玩透第 4/6/9 页三大在线互动实验室（20 min）→ ③ 终端运行 <code>day02_build_rtu_tcp_frame.py</code> 验证实验 A/B（30 min）→ ④ 3D 面试翻牌自测打卡下课（15 min）！</p>
+      </div>
+    `,
+    coach: "学完 Day 02，你就打通了上位机通信的「任督二脉」——后面写 PyQt6 抓包窗口和 Pytest 断言全靠今天这 8 个字节！"
+  },
+  {
+    tag: "一、十六进制与字节基础",
+    title: "为什么工控抓包全是 00~FF，而不是十进制或汉字？",
+    sub: "核心原理：硬件底层只认 0 和 1，每 8 个 bit 组成 1 个 Byte（0~255）；十六进制刚好用严格 2 位字符（00~FF）对齐 1 个字节！",
+    html: `
+      <div class="grid-3">
+        <div class="box" style="border-left:4px solid var(--rose);">
+          <h3>二进制 (8 bit / 字节)</h3>
+          <div class="code" style="font-size:18px;text-align:center;">1101 0100</div>
+          <p>单片机最爱，但人眼看 8 个字节就是 64 个 0 和 1，数到一半直接晕菜。</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--amber);">
+          <h3>十进制 (0 ~ 255)</h3>
+          <div class="code" style="font-size:18px;text-align:center;">212</div>
+          <p>一会儿 1 位（5）、一会儿 3 位（212），抓包排成一排参差不齐，没法和二进制按位换算。</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--green);background:#ecfdf5;">
+          <h3>✅ 十六进制 (00 ~ FF)</h3>
+          <div class="code" style="font-size:20px;text-align:center;color:#6ee7b7;">D4</div>
+          <p><strong>4 个二进制位 = 1 位 HEX！</strong>0xD = 1101，0x4 = 0100。永远严格 2 字符 = 1 字节，齐刷刷像阅兵！</p>
+        </div>
+      </div>
+      <div class="box">
+        <h3>📖 小白 10 秒速记表（0~15 对应关系）</h3>
+        <p style="font-family:Consolas,monospace;font-size:15px;font-weight:800;color:var(--blue);">
+          0..9 不变 &nbsp;|&nbsp; A = 10 &nbsp;|&nbsp; B = 11 &nbsp;|&nbsp; C = 12 &nbsp;|&nbsp; D = 13 &nbsp;|&nbsp; E = 14 &nbsp;|&nbsp; F = 15 &nbsp;|&nbsp; 0xFF = 15×16 + 15 = 255
+        </p>
+      </div>
+    `,
+    coach: "记住一个黄金数字：256！因为 1 字节最大 255，所以 2 字节大端整数的数值永远等于：高字节 × 256 + 低字节！"
+  },
+  {
+    tag: "🧪 在线互动实验 1 · 亲手试算",
+    title: "实时十进制 ↔ 16 位大端 HEX 拆分器（Big-Endian）",
+    sub: "输入 Day 01 常见的转速/温度数值（如 900、1500、598、540），立刻看它在线路上怎么拆成 2 个字节！",
+    type: "hex_calc",
+    coach: "点击快捷按钮试一试 900 (03 84)、1500 (05 DC)、598 (02 56) —— 马上就能理解下一章抓包回包里那串数字！"
+  },
+  {
+    tag: "二、Modbus RTU 8 字节逐字节解剖",
+    title: "一封工业挂号信：01 03 00 01 00 05 D4 09 全景拆解",
+    sub: "所有 Modbus RTU 请求帧都像一封严格按格子填写的挂号信：收件人 + 干什么 + 从哪开始 + 读多少 + 防拆封条！",
+    html: `
+      <div class="code" style="font-size:16px;line-height:1.8;">原始 HEX： 01   03   00 01   00 05   D4 09
+           ──   ──   ─────   ─────   ─────
+           │    │      │       │       └─ ⑤ CRC-16/MODBUS（低字节 D4 在前，高字节 09 在后！原值 0x09D4）
+           │    │      │       └───────── ④ 寄存器数量：0x0005 = 5 个
+           │    │      └───────────────── ③ 起始地址：0x0001 = 地址 1
+           │    └──────────────────────── ② 功能码：0x03 = 读保持寄存器 (Read Holding Registers)
+           └───────────────────────────── ① 从站地址：0x01 = 1 号变频器</div>
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--blue);">
+          <h3>为什么只有 8 字节？</h3>
+          <p>读请求不需要携带数据值，只需要说清「找谁(1B)+干啥(1B)+起始地址(2B)+读几个(2B)+校验(2B)」= <strong>永远固定 8 字节</strong>！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--green);">
+          <h3>生活类比：快递柜取件</h3>
+          <p>「去 <b>1 号快递柜(01)</b>，执行<b>查件(03)</b>，从 <b>1 号格(00 01)</b> 开始连查 <b>5 格(00 05)</b>，凭防伪印章 <b>D4 09</b> 核验！」</p>
+        </div>
+      </div>
+    `,
+    coach: "下一页你可以用鼠标逐个点击这 8 个字节，单独查看每个字节的规则与现场易错坑！"
+  },
+  {
+    tag: "🧪 在线互动实验 2 · 抓包透视镜",
+    title: "点击下方任意字节，透视它的工控含义与排障坑点！",
+    sub: "把 01 03 00 01 00 05 D4 09 的 8 个字节全部点一遍，保证终生不忘！",
+    type: "byte_inspector",
+    coach: "特别重点点一下第 7、8 字节（D4 09）——这就是面试官最爱挖的「CRC 低字节在前」陷阱！"
+  },
+  {
+    tag: "二、正常回包 vs 异常拒单 0x83 0x02",
+    title: "变频器收到后怎么回复？正常 15 字节 vs 报错 5 字节",
+    sub: "学会看懂回包，你才能在现场 3 秒定位是「网线断了没回包」还是「地址写错被拒单」！",
+    html: `
+      <div class="box" style="border-left:4px solid var(--green);background:#ecfdf5;">
+        <h3>✅ 正常回包（共 15 字节：1从站 + 1功能码 + 1字节数 + 10数据 + 2CRC）</h3>
+        <div class="code" style="font-size:15px;">01  03  0A  |  05 DC  |  05 DA  |  02 56  |  02 1C  |  00 01  |  CRC(2B)
+└站 └读 └10B   1500RPM   1498RPM   598(59.8℃) 540V     运行中</div>
+      </div>
+      <div class="box" style="border-left:4px solid var(--rose);background:#fff1f2;">
+        <h3>❌ 异常拒单回包（仅 5 字节！把功能码最高位置 1，即 原功能码 + 0x80）</h3>
+        <div class="code" style="font-size:15px;color:#fecdd3;">01  83  02  C0 F1   &lt;-- 0x03 + 0x80 = 0x83 (读保持寄存器异常)！0x02 = 非法数据地址！</div>
+      </div>
+      <table>
+        <tr><th>异常码</th><th>英文标准名</th><th>人话翻译与现场 90% 真实原因</th></tr>
+        <tr><td><strong>0x01</strong></td><td>Illegal Function</td><td>设备根本不支持这个功能码（比如对只读电表发了 0x06 写命令）</td></tr>
+        <tr><td><strong>0x02</strong></td><td>Illegal Data Address</td><td><strong>最常见！</strong>地址越界或 40001 与 0-based 偏移差 1（Day 01 实验 A 亲测）</td></tr>
+        <tr><td><strong>0x03</strong></td><td>Illegal Data Value</td><td>写入数值超出设备允许范围（例如向 1500 转风机写入 99999）</td></tr>
+        <tr><td><strong>0x04</strong></td><td>Server Device Failure</td><td>变频器/PLC 内部硬件故障，无法执行请求</td></tr>
+      </table>
+    `,
+    coach: "面试加分话术：看到 0x83 就知道是 0x03 报错，看到 0x86 就知道是 0x06 报错，规律永远是「原功能码 + 0x80」！"
+  },
+  {
+    tag: "三、CRC-16/MODBUS 防伪指纹原理",
+    title: "为什么工厂串口绝不能省掉最后 2 字节 CRC16？",
+    sub: "先讲物理风险：车间电焊机、大功率变频器会产生剧烈电磁脉冲，RS-485 线上随时可能发生比特翻转！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--rose);">
+          <h3>⚡ 没有校验有多可怕？</h3>
+          <p>上位机下发安全降速 <code>900 RPM (03 84)</code>，如果电磁干扰把高字节 <code>03</code> 的某几位翻成 <code>13</code>，变频器收到就变成 <code>4996 RPM</code>——电机直接超速飞车炸轴承！</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--green);">
+          <h3>🛡️ CRC-16/MODBUS 的雪崩效应</h3>
+          <ul>
+            <li><strong>初值</strong>：<code>0xFFFF</code>（16 个 1）</li>
+            <li><strong>多项式</strong>：<code>0xA001</code>（0x8005 的位反转）</li>
+            <li><strong>算法</strong>：每个字节与 CRC 异或，再右移 8 次，移出位为 1 就异或 <code>0xA001</code>。</li>
+            <li><strong>雪崩效应</strong>：任意改 1 个 bit，算出来的 16 位指纹彻底面目全非！</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box" style="background:#eff6ff;">
+        <h3>🎁 生活类比：高档快递的「防拆激光封条」</h3>
+        <p>发货人把包裹内容过一遍机器印出独一无二的验证码 <code>0x09D4</code> 贴在箱尾；收货人拆箱前重算一遍，只要验证码对不上，说明路上被拆过或淋坏了——<strong>直接整箱拒收，绝不吃进嘴里！</strong></p>
+      </div>
+    `,
+    coach: "下一页咱们直接在网页里运行真 CRC-16/MODBUS 算法，让你亲手篡改 1 个字节看雪崩报警！"
+  },
+  {
+    tag: "🧪 在线互动实验 3 · 实时 JS 真算法",
+    title: "CRC-16/MODBUS 电磁干扰篡改与雪崩拦截实验室",
+    sub: "点击任意按钮模拟「车间电焊干扰篡改 1 字节」，亲眼看着接收端重算的 CRC16 雪崩变红并触发拒收！",
+    type: "crc_lab",
+    coach: "注意右下角：报文尾原封条永远是 D4 09 (0x09D4)，一旦正文被改 1 位，重算值立刻剧变，系统 100% 拦截！"
+  },
+  {
+    tag: "三、90% 新手必踩的字节序超级大坑",
+    title: "数据体全是大端 (>BBHH)，唯独 CRC16 是小端 (<H)！",
+    sub: "如果有一天你手写串口发包，波特率、地址全对，但变频器像石头一样毫无回复——先查 CRC16 是不是高低字节写反了！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border:2px solid var(--blue);">
+          <h3>📦 前 6 字节数据体：大端序 (&gt;BBHH)</h3>
+          <p>高位在前、低位在后（符合人类从左往右读数字的习惯）：</p>
+          <div class="code">起始地址 1   -&gt; 00 01
+读取数量 5   -&gt; 00 05
+转速 900 RPM -&gt; 03 84</div>
+        </div>
+        <div class="box" style="border:2px solid var(--rose);background:#fff1f2;">
+          <h3>🚨 末尾 2 字节 CRC16：小端序 (&lt;H)！</h3>
+          <p>协议硬性规定：<strong>低字节先发、高字节后发！</strong></p>
+          <div class="code" style="color:#fecdd3;">算出 CRC16 = 0x09D4
+  高字节 = 0x09, 低字节 = 0xD4
+  ✅ 正确发送: D4 09  (struct.pack("&lt;H", crc))
+  ❌ 错误发送: 09 D4  (变频器静默丢弃!)</div>
+        </div>
+      </div>
+      <div class="box">
+        <h3>💡 为什么 Modbus 协议要这样“反人类”设计？</h3>
+        <p>历史原因：1979 年 Modicon 公司制定 Modbus 时，为了方便当年硬件移位寄存器按位吐出 CRC 校验结果，直接从低字节开始往外推，这个传统一直沿用到 2026 年的所有工厂设备！</p>
+      </div>
+    `,
+    coach: "记住 Python 一句铁律：正文打包用大端 '>'，CRC16 打包永远用小端 '<H'！"
+  },
+  {
+    tag: "三、实战演练 · 手搓 0x06 写指令",
+    title: "手搓 Day 01 超温降速写报文：向地址 1 写入 900 RPM",
+    sub: "还记得昨天温度超过 60℃ 时，Python 发给变频器降到 900 转的 0x06 指令吗？它在 485 线上长这样！",
+    html: `
+      <div class="code" style="font-size:16px;line-height:1.85;">需求：向 1 号变频器(01)，执行写单个寄存器(06)，向地址 1(00 01) 写入 900 RPM(03 84)
+
+前 6 字节 payload = 01  06  00 01  03 84
+计算 CRC-16/MODBUS = 0x99D8  ──(低字节在前!)──▶  D8 99
+
+完整 8 字节 RTU 报文：01 06 00 01 03 84 D8 99</div>
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--green);">
+          <h3>✅ 0x06 正常回包有个超好记的规矩！</h3>
+          <p>功能码 <code>0x06</code> 写成功后，变频器会把你发的 <strong>8 字节原封不动一模一样复读回传</strong>（<code>01 06 00 01 03 84 D8 99</code>），意思就是「收到！已照办！」</p>
+        </div>
+        <div class="box" style="border-left:4px solid var(--amber);">
+          <h3>🧪 自己验算 03 84</h3>
+          <p><code>900 // 256 = 3 (0x03)</code>，<code>900 % 256 = 132 = 8×16 + 4 (0x84)</code>。<br/>如果你要写 <code>1500 RPM</code>，就是 <code>05 DC</code>！</p>
+        </div>
+      </div>
+    `,
+    coach: "Day 02 脚本的实验 B 已经帮你实测验证了这串 01 06 00 01 03 84 D8 99，待会跑一下就能亲眼对上！"
+  },
+  {
+    tag: "四、Modbus RTU vs Modbus TCP 终极对比",
+    title: "同一句指令走串口 vs 走网口，到底差在哪？",
+    sub: "一句话记牢核心：中间的业务指令（PDU：03 00 01 00 05）一字不差！只换掉了「头」和「尾」！",
+    html: `
+      <table>
+        <tr><th>对比维度</th><th>Modbus RTU（串口 RS-485）</th><th>Modbus TCP（工业以太网口）</th></tr>
+        <tr><td><strong>物理介质</strong></td><td>双绞屏蔽线（A+ / B- 差分传输）</td><td>网线 RJ45（IP + 默认端口 502）</td></tr>
+        <tr><td><strong>通信模式</strong></td><td>半双工一问一答（同一时刻只能一人说话）</td><td>全双工、支持多客户端并发访问</td></tr>
+        <tr><td><strong>报文头部</strong></td><td>1 字节从站地址（如 <code>01</code>）</td><td><strong>7 字节 MBAP 报头</strong>（含事务ID/协议ID/长度/单元ID）</td></tr>
+        <tr><td><strong>报文尾部</strong></td><td><strong>必须带 2 字节 CRC16</strong>（低字节在前）</td><td><strong>彻底取消 CRC16！</strong>（底层 TCP+以太网已校验）</td></tr>
+        <tr><td><strong>分帧防粘包</strong></td><td>靠 <strong>T3.5 静默时间</strong>区分两帧</td><td>靠 MBAP 里的 <strong>Length 长度字段</strong>精确切包</td></tr>
+        <tr><td><strong>典型 0x03 报文</strong></td><td><code>01 03 00 01 00 05 D4 09</code> (8B)</td><td><code>00 01 00 00 00 06 01 03 00 01 00 05</code> (12B)</td></tr>
+      </table>
+    `,
+    coach: "表里最后一行就是面试官最爱让你现场写的对比：RTU 8 字节，TCP 12 字节，中间 5 字节 PDU 完全相同！"
+  },
+  {
+    tag: "四、7 字节 MBAP 报头深度解剖",
+    title: "给 Modbus TCP 戴上的「7 字节帽子」MBAP 里装了啥？",
+    sub: "MBAP = Modbus Application Protocol Header。网口支持同时发好几个请求，必须靠这 7 字节防串包、防粘包！",
+    html: `
+      <div class="grid-4">
+        <div class="box" style="border-top:4px solid var(--purple);text-align:center;">
+          <div style="font-family:Consolas,monospace;font-size:26px;font-weight:900;color:var(--purple);">00 01</div>
+          <h3>① 事务 ID (2B)</h3>
+          <p>请求流水号！并发发 3 个请求时，回包带回相同流水号，绝不会张冠李戴。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--blue);text-align:center;">
+          <div style="font-family:Consolas,monospace;font-size:26px;font-weight:900;color:var(--blue);">00 00</div>
+          <h3>② 协议 ID (2B)</h3>
+          <p>Modbus TCP 协议永久固定为 <code>00 00</code>，代表“我是标准 Modbus”。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--green);text-align:center;">
+          <div style="font-family:Consolas,monospace;font-size:26px;font-weight:900;color:var(--green);">00 06</div>
+          <h3>③ 后续长度 (2B)</h3>
+          <p>告诉接收端后面还有几个字节：1B 单元ID + 5B PDU = <code>6</code>！彻底解决 TCP 粘包。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--amber);text-align:center;">
+          <div style="font-family:Consolas,monospace;font-size:26px;font-weight:900;color:var(--amber);">01</div>
+          <h3>④ 单元 ID (1B)</h3>
+          <p>类似 RTU 的从站地址！当网线后面挂了「以太网转 485 网关」时，靠它找底下的 1 号变频器。</p>
+        </div>
+      </div>
+      <div class="box" style="background:#f5f3ff;border-color:rgba(124,58,237,0.3);">
+        <h3>❓ 面试必答：为什么 Modbus TCP 彻底砍掉了 CRC16？</h3>
+        <p>因为 TCP/IP 协议栈已经有 <strong>TCP 校验和 + 序号重传机制</strong>，底下的以太网物理帧还有更强的 <strong>32 位 CRC32</strong>。传输层已经保证数据 100% 完整无误，应用层再算 16 位 CRC 纯属脱裤子放屁浪费算力！</p>
+      </div>
+    `,
+    coach: "项目一我们要做「RTU / TCP 双模切换」，今天吃透这张表，后面写双模驱动就像喝水一样轻松！"
+  },
+  {
+    tag: "四、串口 T3.5 静默分帧与 9600-8N1",
+    title: "串口没有 Length 字段，如何防止两帧报文粘在一起？",
+    sub: "RS-485 是一条源源不断的字节流，Modbus RTU 规定用「3.5 个字符时间的静默空白（T3.5）」当作句号！",
+    html: `
+      <div class="grid-2">
+        <div class="box" style="border-left:4px solid var(--amber);">
+          <h3>⏸️ T3.5 静默分帧（说话停顿当句号）</h3>
+          <ul>
+            <li>帧内任意两个字节间隔必须 <code>&lt; T1.5</code>（说话不能结巴）。</li>
+            <li>两帧之间必须保持至少 <code>T3.5</code> 总线静默（说完一句停顿 3.5 个字的时间）。</li>
+            <li>波特率 9600 bps 时，1 字符(11位)约 1.15ms，T3.5 ≈ <strong>4.0 ms</strong>；波特率 &gt; 19200 bps 时协议直接固定为 <strong>1.75 ms</strong>！</li>
+          </ul>
+        </div>
+        <div class="box" style="border-left:4px solid var(--blue);">
+          <h3>⚙️ 串口四要素：9600-8-N-1 是什么意思？</h3>
+          <ul>
+            <li><strong>9600</strong>：波特率（每秒传 9600 位，双方必须完全一致，否则全是乱码！）</li>
+            <li><strong>8</strong>：8 位数据位（Modbus RTU 固定 8 位）</li>
+            <li><strong>N / E / O</strong>：无校验 / 偶校验(Modbus 官方推荐默认) / 奇校验</li>
+            <li><strong>1 / 2</strong>：停止位（无校验 N 时规范建议 2 位，但很多国产设备用 1 位，务必看说明书！）</li>
+          </ul>
+        </div>
+      </div>
+    `,
+    coach: "现场接串口乱码 99% 只有三个原因：① 波特率/校验位没对齐；② RS-485 的 A+ / B- 接反了；③ 缺共地或终端电阻！"
+  },
+  {
+    tag: "五、零依赖手搓报文代码积木",
+    title: "拆解 day02_build_rtu_tcp_frame.py：4 个核心函数搞定一切",
+    sub: "不靠第三方库黑盒，纯用 Python 内置 struct 模块把 RTU 与 TCP 报文亲手组装、验真！",
+    html: `
+      <div class="code">import struct
+
+def calc_crc16_modbus(data: bytes) -&gt; int:
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc &gt;&gt; 1) ^ 0xA001 if (crc &amp; 0x0001) else (crc &gt;&gt; 1)
+    return crc
+
+def build_rtu_read_frame(slave_id: int, start_addr: int, count: int) -&gt; bytes:
+    payload = struct.pack("&gt;BBHH", slave_id, 0x03, start_addr, count)   # 大端拼前 6 字节
+    return payload + struct.pack("&lt;H", calc_crc16_modbus(payload))       # 小端追加 2 字节 CRC16!
+
+def build_tcp_read_frame(trans_id: int, unit_id: int, start_addr: int, count: int) -&gt; bytes:
+    pdu = struct.pack("&gt;BHH", 0x03, start_addr, count)                   # 5 字节核心 PDU
+    mbap = struct.pack("&gt;HHHB", trans_id, 0x0000, 1 + len(pdu), unit_id) # 7 字节 MBAP 报头
+    return mbap + pdu                                                    # 无 CRC16！</div>
+    `,
+    coach: "看 struct 格式字符：B = 1字节无符号整数，H = 2字节无符号整数，'>' = 大端，'<' = 小端！一辈子受用！"
+  },
+  {
+    tag: "五、本地终端实操 + 实验 A/B 验收",
+    title: "立刻在电脑上运行 Day 02 抓包实验室脚本！",
+    sub: "零硬件、单终端 1 秒出结果！对照下面的真实终端输出，逐行核对实验 A（篡改验伤）与实验 B（写 900 转）！",
+    html: `
+      <div class="box" style="border-left:4px solid var(--blue);">
+        <h3>💻 PowerShell 一键运行命令</h3>
+        <div class="code" style="color:#fde68a;">D:\\Spring2027_EE_Lab\\.venv\Scripts\python.exe D:\\Spring2027_EE_Lab\\02_Project1_Modbus_Monitor\day02_modbus_packet\day02_build_rtu_tcp_frame.py</div>
+      </div>
+      <div class="box" style="border-left:4px solid var(--green);">
+        <h3>✅ 实测验收输出对照（已在你的机器跑通验证）</h3>
+        <div class="code" style="font-size:12.8px;color:#86efac;">[1] 构造 RTU 0x03 读报文 : 01 03 00 01 00 05 D4 09  -&gt; 计算值=0x09D4 [PASS 验真通过]
+[2] 实验 A 篡改 1 字节   : 01 03 00 01 00 06 D4 09  -&gt; 重算=0x0894 != 0x09D4 [FAIL 立即丢弃！]
+[3] 实验 B 0x06 写 900转 : 01 06 00 01 03 84 D8 99  -&gt; 900 // 256 = 3 (0x03), 900 % 256 = 132 (0x84)
+[4] Modbus TCP 12字节    : 00 01 00 00 00 06 01 | 03 00 01 00 05 (核心 PDU 一字不差，无 CRC16!)</div>
+      </div>
+    `,
+    coach: "挑一个你喜欢的转速（比如 1200 RPM），试着改一下代码里的 value=1200 再运行一次，看看高/低字节变成什么！"
+  },
+  {
+    tag: "🎤 面试魔鬼拷打 · 3D 翻牌自测",
+    title: "合上笔记！先大声口述回答这 3 道高频题，再点卡片核对",
+    sub: "能流利脱口而出这三张卡片，研发测试与工控 FAE 面试的协议底层关你直接稳过！",
+    type: "flip",
+    coach: "千万不要只用眼睛扫答案——先对着空气说一遍，说卡壳的地方立刻回看对应页面！"
+  },
+  {
+    tag: "🏆 Day 02 打卡验收与明日预告",
+    title: "恭喜通关 Day 02！完成 3 项打卡即可痛快休息",
+    sub: "今天你已经拥有了「一眼看穿工业总线 HEX 报文」的透视能力！",
+    html: `
+      <div class="grid-3">
+        <div class="box" style="border-top:4px solid var(--green);background:#ecfdf5;">
+          <h3>✅ 打卡 1：互动实验通关</h3>
+          <p>在视频中答对 3 道全屏闯关题，并亲手玩透第 4 页 HEX 拆分器 + 第 9 页 CRC 雪崩实验室。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--blue);background:#eff6ff;">
+          <h3>✅ 打卡 2：本地脚本实测</h3>
+          <p>成功运行 <code>day02_build_rtu_tcp_frame.py</code>，亲眼验证 <code>D4 09</code> 验真通过与实验 A 篡改拦截。</p>
+        </div>
+        <div class="box" style="border-top:4px solid var(--purple);background:#f5f3ff;">
+          <h3>✅ 打卡 3：艾宾浩斯复习卡</h3>
+          <p>今晚睡前花 3 分钟瞄一眼 <code>Day02_3分钟艾宾浩斯复习卡.md</code>，把记忆彻底焊进大脑！</p>
+        </div>
+      </div>
+      <div class="box" style="background:#0f172a;color:#fde68a;text-align:center;padding:20px;">
+        <h3 style="color:#6ee7b7;font-size:20px;">⏭️ 下一课 Day 03：《基恩士工业传感器精粹：NPN vs PNP 接线、4-20mA 活零点与安全急停》</h3>
+        <p style="color:#e2e8f0;margin-top:6px;">带你亲手在网页里点亮 PLC 输入灯，彻底告别漏型/源型恐惧症，打穿基恩士/欧姆龙/汇川 FAE 必考大关！</p>
+      </div>
+    `,
+    coach: "今天任务已全部达标！记住反内耗铁律：打卡完立刻关电脑痛快去放松/打游戏！"
+  },
+];
+
+function render() {
+  const s = SLIDES[cur];
+  document.getElementById("chBar").innerHTML = CHAPTERS.map(c => {
+    const act = (cur + 1) >= c.range[0] && (cur + 1) <= c.range[1];
+    return `<button class="ch-btn ${act ? 'active' : ''}" onclick="jump(${c.range[0]-1})">${c.name}</button>`;
+  }).join("");
+  document.getElementById("progFill").style.width = ((cur + 1) / SLIDES.length * 100) + "%";
+
+  let body = s.html || "";
+  if (s.type === "video") {
+    body = `
+      <div class="theater" id="theaterBox">
+        <video id="lessonVid" controls preload="metadata" src="video.mp4"></video>
+        <div class="quiz-ov" id="quizOv"><div class="quiz-box" id="quizBox"></div></div>
+      </div>
+      <div class="vctrl">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:12px;font-weight:800;color:var(--muted);">章节直达：</span>
+          ${VID_CHS.map(c => `<button class="pill" onclick="seekVid(${c.t})">${c.label}</button>`).join("")}
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label style="font-size:12px;font-weight:800;">倍速 <span id="spdVal">1.0x</span></label>
+          <input type="range" min="0.5" max="2.5" step="0.1" value="1.0" oninput="setSpd(this.value)" style="width:110px;" />
+          <button class="pill" style="background:var(--blue);color:#fff;border-color:var(--blue);" onclick="fsTheater()">⛶ 视频全屏(含答题)</button>
+        </div>
+      </div>
+    `;
+  } else if (s.type === "hex_calc") {
+    const v = Math.max(0, Math.min(65535, parseInt(hexInputVal) || 0));
+    const hi = (v >> 8) & 0xFF, lo = v & 0xFF;
+    const binHi = hi.toString(2).padStart(8, '0'), binLo = lo.toString(2).padStart(8, '0');
+    body = `
+      <div class="box" style="background:#eff6ff;border-color:var(--blue);">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <label style="font-weight:900;font-size:16px;">输入十进制整数 (0~65535)：</label>
+          <input type="number" min="0" max="65535" value="${v}" onchange="setHexVal(this.value)" oninput="setHexVal(this.value)" style="font-size:20px;font-weight:900;padding:6px 12px;border-radius:10px;border:2px solid var(--blue);width:140px;" />
+          <span style="font-size:13px;color:var(--muted);font-weight:700;">快捷预设：</span>
+          ${[900, 1500, 598, 540, 1, 65535].map(n => `<button class="pill" onclick="setHexVal(${n})">${n}</button>`).join("")}
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="box" style="border-top:4px solid var(--amber);text-align:center;">
+          <h3>高字节 (v // 256 = ${hi})</h3>
+          <div style="font-family:Consolas,monospace;font-size:44px;font-weight:900;color:var(--amber);">0x${hex2(hi)}</div>
+          <div style="font-family:Consolas,monospace;font-size:14px;color:var(--muted);">BIN: ${binHi}</div>
+        </div>
+        <div class="box" style="border-top:4px solid var(--green);text-align:center;">
+          <h3>低字节 (v % 256 = ${lo})</h3>
+          <div style="font-family:Consolas,monospace;font-size:44px;font-weight:900;color:var(--green);">0x${hex2(lo)}</div>
+          <div style="font-family:Consolas,monospace;font-size:14px;color:var(--muted);">BIN: ${binLo}</div>
+        </div>
+        <div class="box" style="border-top:4px solid var(--blue);background:#0f172a;color:#fff;text-align:center;">
+          <h3 style="color:#7dd3fc;">总线上大端 HEX 发送顺序</h3>
+          <div style="font-family:Consolas,monospace;font-size:44px;font-weight:900;color:#6ee7b7;">${hex2(hi)} ${hex2(lo)}</div>
+          <div style="font-size:13px;color:#cbd5e1;">验证逆算：${hi} × 256 + ${lo} = <strong>${hi*256 + lo}</strong></div>
+        </div>
+      </div>
+    `;
+  } else if (s.type === "byte_inspector") {
+    const info = RTU_BYTES_INFO[selectedByteIdx];
+    body = `
+      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:10px;">
+        ${RTU_BYTES_INFO.map((b, i) => `
+          <div class="byte-btn ${i===selectedByteIdx?'active':''}" style="border-color:${i===selectedByteIdx?b.c:'var(--border)'};background:${i===selectedByteIdx?b.c+'18':'#fff'};" onclick="pickByte(${i})">
+            <div style="font-size:11px;font-weight:800;color:var(--muted);">字节 #${i+1}</div>
+            <div style="font-family:Consolas,monospace;font-size:28px;font-weight:900;color:${b.c};margin:4px 0;">${b.h}</div>
+            <div style="font-size:12px;font-weight:800;color:var(--text);">${b.name.split(' ')[0]}</div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="box" style="border-left:6px solid ${info.c};background:${info.c}0f;flex:1;justify-content:center;">
+        <div style="font-size:13px;font-weight:900;color:${info.c};">当前选中：第 ${selectedByteIdx+1} 字节 (0x${info.h})</div>
+        <h3 style="font-size:23px;color:var(--text);margin-top:4px;">${info.name}</h3>
+        <p style="font-size:16px;line-height:1.75;color:var(--text);margin-top:6px;">${info.desc}</p>
+      </div>
+    `;
+  } else if (s.type === "crc_lab") {
+    const origCRC = 0x09D4;
+    const curCRC = calcCRC16(crcBytes);
+    const ok = (curCRC === origCRC);
+    const curLo = curCRC & 0xFF, curHi = (curCRC >> 8) & 0xFF;
+    body = `
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="nav-btn primary" onclick="resetCRC()">✅ 恢复干净报文 (01 03 00 01 00 05)</button>
+        <button class="nav-btn" style="border-color:var(--rose);color:var(--rose);" onclick="tamperCRC(5, 0x06)">⚡ 干扰实验A：把数量 05 篡改成 06</button>
+        <button class="nav-btn" style="border-color:var(--rose);color:var(--rose);" onclick="tamperCRC(0, 0x02)">⚡ 干扰实验B：把从站 01 篡改成 02</button>
+        <button class="nav-btn" style="border-color:var(--rose);color:var(--rose);" onclick="tamperCRC(3, 0x00)">⚡ 干扰实验C：把地址 01 篡改成 00</button>
+      </div>
+      <div class="code" style="font-size:22px;text-align:center;">
+        收到报文：${crcBytes.map((b,i) => i===crcTamperIdx ? `<span style="background:#e11d48;color:#fff;padding:2px 8px;border-radius:6px;">${hex2(b)}</span>` : hex2(b)).join(" ")} &nbsp;<span style="color:#fde68a;">[包尾原封条: D4 09]</span>
+      </div>
+      <div class="grid-2">
+        <div class="box" style="border:2.5px solid var(--blue);">
+          <h3>📦 包尾自带防伪封条（发送端计算）</h3>
+          <div style="font-family:Consolas,monospace;font-size:30px;font-weight:900;color:var(--blue);">0x09D4  (线上: D4 09)</div>
+        </div>
+        <div class="box" style="border:3px solid ${ok?'var(--green)':'var(--rose)'};background:${ok?'#ecfdf5':'#fff1f2'};">
+          <h3>${ok ? '✅ 接收端重算结果：完全一致，放行执行！' : '🚨 雪崩报警！重算不符，报文当场丢弃！'}</h3>
+          <div style="font-family:Consolas,monospace;font-size:30px;font-weight:900;color:${ok?'var(--green)':'var(--rose)'};">0x${curCRC.toString(16).toUpperCase().padStart(4,'0')}  (线上应为: ${hex2(curLo)} ${hex2(curHi)})</div>
+        </div>
+      </div>
+    `;
+  } else if (s.type === "flip") {
+    const cards = [
+      { q: "面试题 1：\n『给我现场口述一下 01 03 00 01 00 05 D4 09 每个字节是什么意思？』", a: "【满分回答】01 是 1 号从站地址；03 是功能码（读保持寄存器）；00 01 是大端起始地址 1；00 05 表示连续读 5 个 16 位寄存器；最后 D4 09 是 CRC-16/MODBUS 防伪校验码，注意在总线上是低字节 D4 在前、高字节 09 在后，实际算出的校验值是 0x09D4！" },
+      { q: "面试题 2：\n『抓包看到变频器回 01 83 02 ... 怎么排障？』", a: "【满分回答】一看功能码 0x83 = 0x03 + 0x80，立刻确定是读保持寄存器请求被从站异常拒单！紧跟的异常码 0x02 表示非法数据地址（Illegal Data Address），90% 是说明书的 PLC 地址 40001 与协议 0-based 偏移差了 1，或者连续读取长度越界，第一时间核对寄存器点表起始偏移！" },
+      { q: "面试题 3：\n『Modbus RTU 和 Modbus TCP 核心区别是什么？为什么 TCP 没 CRC16？』", a: "【满分回答】两者中间业务指令 PDU 一字不差。区别在一头一尾与分帧：① RTU 走 485 串口，头部 1B 从站地址、尾部必带 2B 小端 CRC16，靠 T3.5 静默时间分帧；② TCP 走网口，头部加 7B MBAP（事务ID+协议ID 0000+后续长度+单元ID）解决并发与粘包，且彻底砍掉 CRC16——因为底层 TCP 校验和重传 + 以太网 CRC32 已经兜底无误码！" },
+    ];
+    body = `<div class="flip-grid">${cards.map(c => `<div class="flip" onclick="this.classList.toggle('flipped')"><div class="flip-in"><div class="fside ffront"><div style="font-size:12.5px;font-weight:800;color:var(--blue);">点击卡片翻转看满分答案 ↻</div><div style="font-size:18px;font-weight:900;line-height:1.55;white-space:pre-line;">${c.q}</div><div style="font-size:12px;color:var(--muted);">先大声口述一遍再翻牌！</div></div><div class="fside fback"><div style="font-size:12.5px;font-weight:800;color:var(--green);">✅ 工程师满分答法</div><div style="font-size:14px;line-height:1.68;margin-top:8px;">${c.a}</div></div></div></div>`).join("")}</div>`;
+  }
+
+  document.getElementById("slideCard").innerHTML = `
+    <div class="tag-row"><span class="tag">${s.tag}</span><span class="page-num">第 ${cur+1} / ${SLIDES.length} 页</span></div>
+    <h1>${s.title}</h1>
+    <div class="sub">${s.sub}</div>
+    <div class="body">${body}</div>
+    <div class="coach">💡 <strong>教练贴士：</strong>${s.coach}</div>
+  `;
+  if (s.type === "video") bindVideo();
+}
+
+function bindVideo() {
+  const v = document.getElementById("lessonVid");
+  if (!v) return;
+  v.addEventListener("timeupdate", () => {
+    for (const cp of VIDEO_CPS) {
+      if (!passedCPs.has(cp.id) && v.currentTime >= cp.time && v.currentTime < cp.time + 1.2) {
+        v.pause(); showQuiz(cp); break;
+      }
+    }
+  });
+}
+function showQuiz(cp) {
+  currentQuizId = cp.id;
+  const ov = document.getElementById("quizOv"), bx = document.getElementById("quizBox");
+  bx.innerHTML = `<div style="font-size:13px;font-weight:900;color:var(--blue);">${cp.badge}</div><div style="font-size:18px;font-weight:900;line-height:1.45;">${cp.q}</div><div style="display:flex;flex-direction:column;gap:8px;">${cp.opts.map((o,i)=>`<button class="qopt" onclick="ansQuiz('${cp.id}',${i},this)">${o}</button>`).join("")}</div><div id="qExp" style="display:none;padding:11px 14px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:13.5px;line-height:1.55;"></div><div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;"><button class="pill" onclick="rewindCP(${cp.rewind})">⏪ 回看这一段</button><button class="nav-btn primary" id="qCont" style="display:none;" onclick="closeQuiz()">继续看视频 ▶</button></div>`;
+  ov.classList.add("show");
+}
+function ansQuiz(id, idx, btn) {
+  const cp = VIDEO_CPS.find(x => x.id === id), exp = document.getElementById("qExp"), cont = document.getElementById("qCont");
+  if (idx === cp.ans) { btn.classList.add("ok"); passedCPs.add(id); exp.style.background="#ecfdf5"; exp.style.color="#065f46"; exp.innerHTML="✅ <strong>答对了！</strong>"+cp.exp; exp.style.display="block"; cont.style.display="inline-block"; }
+  else { btn.classList.add("bad"); exp.style.background="#fff1f2"; exp.style.color="#9f1239"; exp.innerHTML="❌ 答错了，正确答案是 "+"ABCD"[cp.ans]+"。"+cp.exp+" 可以再选一次、回看这一段，或者先继续看视频。"; exp.style.display="block"; cont.style.display="inline-block"; }
+}
+function closeQuiz() { const cp = VIDEO_CPS.find(x => x.id === currentQuizId); if (cp) passedCPs.add(cp.id); document.getElementById("quizOv").classList.remove("show"); const v=document.getElementById("lessonVid"); if(v){ if(cp && v.currentTime < cp.time + 1.3) v.currentTime = cp.time + 1.3; v.play(); } }
+function rewindCP(t) { const cp = VIDEO_CPS.find(x => x.id === currentQuizId); if (cp) { for (const c of VIDEO_CPS) { if (c.time < cp.time) passedCPs.add(c.id); } passedCPs.delete(cp.id); } document.getElementById("quizOv").classList.remove("show"); const v=document.getElementById("lessonVid"); if(v){v.currentTime=t;v.play();} }
+function seekVid(t) { const v=document.getElementById("lessonVid"); if(v){v.currentTime=t;v.play();} }
+function setSpd(val) { const v=document.getElementById("lessonVid"); if(v) v.playbackRate=parseFloat(val); document.getElementById("spdVal").textContent=parseFloat(val).toFixed(1)+"x"; }
+function fsTheater() { const b=document.getElementById("theaterBox"); if(!b)return; if(!document.fullscreenElement) b.requestFullscreen(); else document.exitFullscreen(); }
+function toggleFS() { if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+function go(d) { cur = Math.max(0, Math.min(SLIDES.length - 1, cur + d)); render(); }
+function jump(i) { cur = Math.max(0, Math.min(SLIDES.length - 1, i)); render(); }
+function setHexVal(v) { hexInputVal = v; render(); }
+function pickByte(i) { selectedByteIdx = i; render(); }
+function resetCRC() { crcBytes = [0x01, 0x03, 0x00, 0x01, 0x00, 0x05]; crcTamperIdx = -1; render(); }
+function tamperCRC(idx, val) { crcBytes = [0x01, 0x03, 0x00, 0x01, 0x00, 0x05]; crcBytes[idx] = val; crcTamperIdx = idx; render(); }
+
+document.addEventListener("keydown", e => {
+  if (document.activeElement.tagName === "INPUT") return;
+  if (e.key === "ArrowRight") go(1);
+  else if (e.key === "ArrowLeft") go(-1);
+  else if (e.key.toLowerCase() === "f") toggleFS();
+});
+render();
+</script>
+</body>
+</html>
